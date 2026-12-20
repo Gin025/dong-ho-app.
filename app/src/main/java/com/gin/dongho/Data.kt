@@ -24,7 +24,8 @@ data class Alarm(
     var snoozeMin: Int = 5,
     var snoozeTimes: Int = 3,
     var bg: String = "",
-    var typeToStop: Boolean = false
+    var typeToStop: Boolean = false,
+    var skip: Long = 0L
 ) {
     fun repeats() = days != 0
 
@@ -33,7 +34,7 @@ data class Alarm(
         .put("label", label).put("enabled", enabled).put("vibrate", vibrate)
         .put("soundOn", soundOn).put("sound", sound).put("speak", speak)
         .put("snoozeOn", snoozeOn).put("snoozeMin", snoozeMin).put("snoozeTimes", snoozeTimes)
-        .put("bg", bg).put("typeToStop", typeToStop)
+        .put("bg", bg).put("typeToStop", typeToStop).put("skip", skip)
 
     companion object {
         fun fromJson(o: JSONObject) = Alarm(
@@ -41,7 +42,7 @@ data class Alarm(
             o.optString("label", ""), o.optBoolean("enabled", true), o.optBoolean("vibrate", true),
             o.optBoolean("soundOn", true), o.optString("sound", ""), o.optBoolean("speak", false),
             o.optBoolean("snoozeOn", true), o.optInt("snoozeMin", 5), o.optInt("snoozeTimes", 3),
-            o.optString("bg", ""), o.optBoolean("typeToStop", false)
+            o.optString("bg", ""), o.optBoolean("typeToStop", false), o.optLong("skip", 0L)
         )
     }
 }
@@ -169,6 +170,11 @@ object Scheduler {
     fun dayIndex(cal: Calendar) = (cal.get(Calendar.DAY_OF_WEEK) + 5) % 7
 
     fun next(a: Alarm, from: Long = System.currentTimeMillis()): Long {
+        val t = rawNext(a, from)
+        return if (a.skip != 0L && t == a.skip) rawNext(a, t + 60_000L) else t
+    }
+
+    private fun rawNext(a: Alarm, from: Long): Long {
         val cal = Calendar.getInstance()
         cal.timeInMillis = from
         cal.set(Calendar.HOUR_OF_DAY, a.hour)

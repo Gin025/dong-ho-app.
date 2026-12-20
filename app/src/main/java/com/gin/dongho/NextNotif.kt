@@ -13,6 +13,7 @@ import java.util.Calendar
 object NextNotif {
     private const val CH = "next_alarm"
     private const val ID = 2
+    const val ACTION_SKIP = "com.gin.dongho.SKIP_NEXT"
 
     fun enabled(c: Context) = Store.flag(c, "nextNotif", true)
 
@@ -45,7 +46,16 @@ object NextNotif {
         ch.lockscreenVisibility = NotificationCompat.VISIBILITY_PUBLIC
         nm.createNotificationChannel(ch)
         val open = PendingIntent.getActivity(
-            c, 10, Intent(c, MainActivity::class.java),
+            c, 10,
+            Intent(c, MainActivity::class.java)
+                .setAction(Intent.ACTION_MAIN)
+                .addCategory(Intent.CATEGORY_LAUNCHER)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val skipPi = PendingIntent.getBroadcast(
+            c, 11,
+            Intent(c, RefreshReceiver::class.java).setAction(ACTION_SKIP).putExtra("id", best.id).putExtra("at", at),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val n = NotificationCompat.Builder(c, CH)
@@ -59,6 +69,7 @@ object NextNotif {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setContentIntent(open)
+            .addAction(0, if (best.repeats()) "Bỏ qua lần này" else "Tắt chuông này", skipPi)
             .build()
         try {
             nm.notify(ID, n)
@@ -87,6 +98,26 @@ object NextNotif {
 
 class RefreshReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
+        if (i.action == NextNotif.ACTION_SKIP) {
+            val id = i.getIntExtra("id", 0)
+            val at = i.getLongExtra("at", 0L)
+            val a = Store.alarm(c, id)
+            if (a != null && a.enabled) {
+                val hm = two(a.hour) + ":" + two(a.minute)
+                if (a.repeats()) {
+                    a.skip = at
+                    Store.upsert(c, a)
+                    Scheduler.schedule(c, a)
+                    c.toast("Đã bỏ qua chuông $hm lần này")
+                } else {
+                    a.enabled = false
+                    Store.upsert(c, a)
+                    Scheduler.cancel(c, a.id)
+                    c.toast("Đã tắt chuông $hm")
+                }
+                c.sendBroadcast(Intent(MainActivity.ACTION_REFRESH).setPackage(c.packageName))
+            }
+        }
         NextNotif.update(c)
     }
 }

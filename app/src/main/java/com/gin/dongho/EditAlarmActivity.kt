@@ -403,6 +403,7 @@ class EditAlarmActivity : AppCompatActivity() {
         al.minute = mp?.value ?: al.minute
         al.label = name?.text?.toString()?.trim() ?: ""
         al.enabled = true
+        al.skip = 0L
         if (al.id == 0) al.id = Store.nextId(this)
         Store.upsert(this, al)
         Store.putL(this, "snz_" + al.id, 0L)

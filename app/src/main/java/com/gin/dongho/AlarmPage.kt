@@ -84,6 +84,7 @@ class AlarmPage(a: MainActivity) : Page(a) {
         sw.isChecked = al.enabled
         sw.setOnCheckedChangeListener { _, on ->
             al.enabled = on
+            if (on) al.skip = 0L
             Store.upsert(act, al)
             Scheduler.schedule(act, al)
             if (on) act.toast(untilText(Scheduler.next(al)))
