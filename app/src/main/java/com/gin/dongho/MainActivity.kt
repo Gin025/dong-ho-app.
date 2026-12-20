@@ -166,7 +166,6 @@ class MainActivity : AppCompatActivity() {
     fun showMenu(anchor: View) {
         val items = mutableListOf<Action>()
         items.add(Action(tr("Cài đặt", "Settings")) { startActivity(Intent(this, SettingsActivity::class.java)) })
-        items.add(Action(tr("Cài đặt", "Settings")) { startActivity(Intent(this, SettingsActivity::class.java)) })
         items.add(Action(tr("Ngôn ngữ / Language", "Language / Ngôn ngữ")) { languageDialog() })
         items.add(Action(tr("Hướng dẫn thiết lập", "Setup guide")) { setupGuide() })
         val pm = PopupMenu(this, anchor)
@@ -197,8 +196,8 @@ class MainActivity : AppCompatActivity() {
                     "5. Muốn đọc giờ: cài giọng Tiếng Việt cho Google Text-to-Speech.\n\n" +
                     "Các mục này nằm trong nút ⋮ ở góc trên."
             )
-            .setPositiveButton(tr("Pin", "Battery")) { _, _ -> openBattery() }
-            .setNeutralButton(tr("Tự khởi động", "Autostart")) { _, _ -> openAutostart() }
+            .setPositiveButton(tr("Pin", "Battery")) { _, _ -> Perms.battery(this) }
+            .setNeutralButton(tr("Tự khởi động", "Autostart")) { _, _ -> Perms.autostart(this) }
             .setNegativeButton(tr("Để sau", "Later"), null)
             .show()
     }
