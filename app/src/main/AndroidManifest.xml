@@ -57,6 +57,15 @@
             android:name=".AlarmReceiver"
             android:exported="false" />
 
+        <activity
+            android:name=".SkipActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:showWhenLocked="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <receiver
             android:name=".RefreshReceiver"
             android:exported="false" />

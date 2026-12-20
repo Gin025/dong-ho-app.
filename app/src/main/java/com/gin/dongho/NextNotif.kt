@@ -1,12 +1,16 @@
 package com.gin.dongho
 
+import android.app.Activity
 import android.app.AlarmManager
+import android.app.KeyguardManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.Build
+import android.os.Bundle
 import androidx.core.app.NotificationCompat
 import java.util.Calendar
 
@@ -54,9 +58,11 @@ object NextNotif {
                 .putExtra("focusId", best.id),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val skipPi = PendingIntent.getBroadcast(
+        val skipPi = PendingIntent.getActivity(
             c, 11,
-            Intent(c, RefreshReceiver::class.java).setAction(ACTION_SKIP).putExtra("id", best.id).putExtra("at", at),
+            Intent(c, SkipActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+                .putExtra("id", best.id).putExtra("at", at),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val n = NotificationCompat.Builder(c, CH)
@@ -99,26 +105,55 @@ object NextNotif {
 
 class RefreshReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
-        if (i.action == NextNotif.ACTION_SKIP) {
-            val id = i.getIntExtra("id", 0)
-            val at = i.getLongExtra("at", 0L)
-            val a = Store.alarm(c, id)
-            if (a != null && a.enabled) {
-                val hm = two(a.hour) + ":" + two(a.minute)
-                if (a.repeats()) {
-                    a.skip = at
-                    Store.upsert(c, a)
-                    Scheduler.schedule(c, a)
-                    c.toast(c.tr("Đã bỏ qua chuông $hm lần này", "Skipped $hm this time"))
-                } else {
-                    a.enabled = false
-                    Store.upsert(c, a)
-                    Scheduler.cancel(c, a.id)
-                    c.toast(c.tr("Đã tắt chuông $hm", "Alarm $hm turned off"))
+        NextNotif.update(c)
+    }
+}
+
+class SkipActivity : Activity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= 27) setShowWhenLocked(true)
+        val km = getSystemService(KeyguardManager::class.java)
+        if (km.isKeyguardLocked) {
+            km.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
+                override fun onDismissSucceeded() {
+                    doSkip()
                 }
-                c.sendBroadcast(Intent(MainActivity.ACTION_REFRESH).setPackage(c.packageName))
+
+                override fun onDismissCancelled() {
+                    finish()
+                }
+
+                override fun onDismissError() {
+                    finish()
+                }
+            })
+        } else {
+            doSkip()
+        }
+    }
+
+    private fun doSkip() {
+        val c: Context = this
+        val id = intent.getIntExtra("id", 0)
+        val at = intent.getLongExtra("at", 0L)
+        val a = Store.alarm(c, id)
+        if (a != null && a.enabled) {
+            val hm = c.hm(a.hour, a.minute)
+            if (a.repeats()) {
+                a.skip = at
+                Store.upsert(c, a)
+                Scheduler.schedule(c, a)
+                c.toast(c.tr("Đã bỏ qua chuông $hm lần này", "Skipped $hm this time"))
+            } else {
+                a.enabled = false
+                Store.upsert(c, a)
+                Scheduler.cancel(c, a.id)
+                c.toast(c.tr("Đã tắt chuông $hm", "Alarm $hm turned off"))
             }
+            c.sendBroadcast(Intent(MainActivity.ACTION_REFRESH).setPackage(c.packageName))
         }
         NextNotif.update(c)
+        finish()
     }
 }
