@@ -1,5 +1,6 @@
 package com.gin.dongho
 
+import android.content.Intent
 import android.graphics.Typeface
 import android.view.Gravity
 import android.view.View
@@ -26,6 +27,7 @@ class TimerPage(a: MainActivity) : Page(a) {
     private val left = a.pill("Hủy", Col.BTN) { cancel() }
     private val right = a.pill("Bắt đầu", Col.ACCENT) { onRight() }
     private var lastState = -1
+    private val soundSub = a.tv("", 13f, Col.ACCENT)
     override val view: View
 
     init {
@@ -62,6 +64,15 @@ class TimerPage(a: MainActivity) : Page(a) {
         hs.isHorizontalScrollBarEnabled = false
         hs.addView(presets)
         idleBox.addView(hs, lp(MATCH, WRAP))
+
+        val soundCard = a.card()
+        soundCard.orientation = LinearLayout.VERTICAL
+        soundCard.addView(a.tv("Âm thanh đếm giờ", 17f))
+        soundCard.addView(soundSub)
+        soundCard.setOnClickListener {
+            act.startActivity(Intent(act, EditAlarmActivity::class.java).putExtra("timer", true))
+        }
+        idleBox.addView(soundCard, lp(MATCH, WRAP).apply { setMargins(a.dp(16), a.dp(20), a.dp(16), 0) })
 
         val inner = LinearLayout(a)
         inner.orientation = LinearLayout.VERTICAL
@@ -146,6 +157,12 @@ class TimerPage(a: MainActivity) : Page(a) {
                 right.background = roundBg(Col.ACCENT, act.dp(32).toFloat())
             }
         }
+        val cfg = Store.timerCfg(act)
+        val parts = mutableListOf<String>()
+        if (cfg.soundOn) parts.add("Chuông")
+        if (cfg.speak) parts.add("Đọc giờ")
+        if (cfg.vibrate) parts.add("Rung")
+        soundSub.text = if (parts.isEmpty()) "Tắt hết" else parts.joinToString(", ")
         totalTv.text = "Tổng " + fmt(Store.timerTotal(act) / 1000L)
         tick()
     }

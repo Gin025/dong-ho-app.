@@ -10,6 +10,7 @@ import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.media.Ringtone
 import android.media.RingtoneManager
+import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -19,9 +20,12 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.provider.Settings
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import java.util.Calendar
+import java.util.Locale
 
 class AlarmService : Service() {
     companion object {
@@ -30,56 +34,89 @@ class AlarmService : Service() {
         const val ACTION_SNOOZE = "com.gin.dongho.ACTION_SNOOZE"
         const val ACTION_DONE = "com.gin.dongho.ACTION_DONE"
         const val CHANNEL = "alarm_ring"
+        private const val RING_MS = 5 * 60 * 1000L
+
         @Volatile var ringing = false
         var curId = 0
         var curLabel = ""
+        var snoozeAllowed = false
+        var snoozeMinutes = 5
+        var bgUri = ""
     }
 
+    private var cfg = Alarm(0, 0, 0)
     private var player: MediaPlayer? = null
     private var ringtone: Ringtone? = null
     private var vibrator: Vibrator? = null
     private var wake: PowerManager.WakeLock? = null
+    private var tts: TextToSpeech? = null
+    private var ttsReady = false
     private val handler = Handler(Looper.getMainLooper())
+
+    private val alarmAttrs: AudioAttributes = AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_ALARM)
+        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+        .build()
+
+    private val timeoutR = Runnable {
+        if (canSnooze()) doSnooze() else stopAll()
+    }
+    private val speakR = Runnable {
+        if (ringing && ttsReady) {
+            pauseSound()
+            speakNow()
+        }
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_RING -> ring(intent)
-            ACTION_SNOOZE -> {
-                if (curId != Scheduler.TIMER_ID) Scheduler.snooze(this, curId)
-                stopAll()
-            }
+            ACTION_SNOOZE -> if (canSnooze()) doSnooze() else stopAll()
             else -> stopAll()
         }
         return START_NOT_STICKY
     }
 
+    private fun canSnooze(): Boolean {
+        if (curId == Scheduler.TIMER_ID || !cfg.snoozeOn) return false
+        if (cfg.snoozeTimes <= 0) return true
+        return Store.getL(this, "snz_$curId") < cfg.snoozeTimes
+    }
+
+    private fun doSnooze() {
+        Store.putL(this, "snz_$curId", Store.getL(this, "snz_$curId") + 1)
+        Scheduler.snooze(this, curId, cfg.snoozeMin)
+        stopAll()
+    }
+
     private fun ring(i: Intent) {
-        stopSound()
-        handler.removeCallbacksAndMessages(null)
+        releaseAll()
         curId = i.getIntExtra("id", 0)
-        curLabel = i.getStringExtra("label") ?: "Báo thức"
-        val vib = i.getBooleanExtra("vibrate", true)
+        cfg = Store.config(this, curId) ?: Alarm(curId, 0, 0)
+        curLabel = if (curId == Scheduler.TIMER_ID) "Hết giờ đếm" else cfg.label.ifBlank { "Chuông báo" }
+        snoozeAllowed = canSnooze()
+        snoozeMinutes = cfg.snoozeMin
+        bgUri = cfg.bg
         ringing = true
 
         val nm = getSystemService(NotificationManager::class.java)
-        val ch = NotificationChannel(CHANNEL, "Chuông báo thức", NotificationManager.IMPORTANCE_HIGH)
+        val ch = NotificationChannel(CHANNEL, "Chuông báo", NotificationManager.IMPORTANCE_HIGH)
         ch.setSound(null, null)
         ch.enableVibration(false)
         ch.lockscreenVisibility = NotificationCompat.VISIBILITY_PUBLIC
         ch.setBypassDnd(true)
         nm.createNotificationChannel(ch)
 
+        val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         val full = Intent(this, RingActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION)
-            .putExtra("id", curId)
-            .putExtra("label", curLabel)
-        val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         val fullPi = PendingIntent.getActivity(this, 1, full, flags)
-        val stopPi = PendingIntent.getService(
-            this, 2, Intent(this, AlarmService::class.java).setAction(ACTION_STOP), flags
-        )
+        val dismiss = Intent(this, RingActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            .putExtra("dismiss", true)
+        val dismissPi = PendingIntent.getActivity(this, 4, dismiss, flags)
         val snoozePi = PendingIntent.getService(
             this, 3, Intent(this, AlarmService::class.java).setAction(ACTION_SNOOZE), flags
         )
@@ -87,7 +124,7 @@ class AlarmService : Service() {
         val b = NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_alarm)
             .setContentTitle(curLabel)
-            .setContentText(two(now.get(Calendar.HOUR_OF_DAY)) + ":" + two(now.get(Calendar.MINUTE)))
+            .setContentText(two(now.get(Calendar.HOUR_OF_DAY)) + ":" + two(now.get(Calendar.MINUTE)) + " · Mở khóa để tắt")
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
@@ -95,8 +132,8 @@ class AlarmService : Service() {
             .setContentIntent(fullPi)
             .setOngoing(true)
             .setAutoCancel(false)
-            .addAction(0, "Tắt", stopPi)
-        if (curId != Scheduler.TIMER_ID) b.addAction(0, "Báo lại 5 phút", snoozePi)
+        if (snoozeAllowed) b.addAction(0, "Tạm dừng " + cfg.snoozeMin + " phút", snoozePi)
+        b.addAction(0, "Tắt", dismissPi)
         val n = b.build()
 
         if (Build.VERSION.SDK_INT >= 29) {
@@ -112,42 +149,137 @@ class AlarmService : Service() {
 
         val pm = getSystemService(PowerManager::class.java)
         wake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "dongho:ring").also {
-            it.acquire(10 * 60 * 1000L)
+            it.acquire(RING_MS + 60_000L)
         }
 
-        playSound()
-        if (vib) startVibrate()
-        handler.postDelayed({ stopAll() }, 10 * 60 * 1000L)
+        if (cfg.vibrate) startVibrate()
+        when {
+            cfg.speak -> startSpeech()
+            cfg.soundOn -> playSound()
+            !cfg.vibrate -> playSound()
+        }
+        handler.postDelayed(timeoutR, RING_MS)
+    }
+
+    private fun speechText(): String {
+        val c = Calendar.getInstance()
+        val t = Viet.time(c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE))
+        return if (curId == Scheduler.TIMER_ID) {
+            "Đã hết thời gian đếm giờ. $t"
+        } else if (cfg.label.isNotBlank()) {
+            t + ". " + cfg.label
+        } else t
+    }
+
+    private fun startSpeech() {
+        ttsReady = false
+        tts = TextToSpeech(this) { st ->
+            handler.post {
+                if (!ringing) return@post
+                val t = tts
+                if (st == TextToSpeech.SUCCESS && t != null) {
+                    val r = t.setLanguage(Locale("vi", "VN"))
+                    if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) {
+                        t.setLanguage(Locale("vi"))
+                    }
+                    t.setAudioAttributes(alarmAttrs)
+                    t.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                        override fun onStart(utteranceId: String?) {}
+                        override fun onDone(utteranceId: String?) {
+                            handler.post { afterSpeech() }
+                        }
+
+                        @Deprecated("Deprecated in Java")
+                        override fun onError(utteranceId: String?) {
+                            handler.post { afterSpeech() }
+                        }
+
+                        override fun onError(utteranceId: String?, errorCode: Int) {
+                            handler.post { afterSpeech() }
+                        }
+                    })
+                    ttsReady = true
+                    speakNow()
+                } else {
+                    afterSpeech()
+                }
+            }
+        }
+    }
+
+    private fun speakNow() {
+        val t = tts
+        if (t == null) {
+            afterSpeech()
+            return
+        }
+        val r = t.speak(speechText(), TextToSpeech.QUEUE_FLUSH, null, "ring")
+        if (r != TextToSpeech.SUCCESS) afterSpeech()
+    }
+
+    private fun afterSpeech() {
+        if (!ringing) return
+        if (cfg.soundOn) {
+            if (player == null && ringtone == null) playSound() else resumeSound()
+        }
+        handler.removeCallbacks(speakR)
+        if (ttsReady) handler.postDelayed(speakR, if (cfg.soundOn) 45_000L else 12_000L)
     }
 
     private fun playSound() {
-        val uri = RingtoneManager.getActualDefaultRingtoneUri(this, RingtoneManager.TYPE_ALARM)
+        val def = RingtoneManager.getActualDefaultRingtoneUri(this, RingtoneManager.TYPE_ALARM)
             ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
             ?: Settings.System.DEFAULT_NOTIFICATION_URI
-        val attrs = AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_ALARM)
-            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-            .build()
-        try {
+        val uri = if (cfg.sound.isNotBlank()) Uri.parse(cfg.sound) else def
+        if (!tryPlayer(uri) && uri != def && !tryPlayer(def)) {
+            try {
+                val r = RingtoneManager.getRingtone(this, Settings.System.DEFAULT_ALARM_ALERT_URI)
+                    ?: RingtoneManager.getRingtone(this, Settings.System.DEFAULT_RINGTONE_URI)
+                if (r != null) {
+                    r.audioAttributes = alarmAttrs
+                    if (Build.VERSION.SDK_INT >= 28) r.isLooping = true
+                    r.play()
+                    ringtone = r
+                }
+            } catch (e: Exception) {
+            }
+        }
+    }
+
+    private fun tryPlayer(uri: Uri): Boolean {
+        return try {
             val mp = MediaPlayer()
-            mp.setAudioAttributes(attrs)
+            mp.setAudioAttributes(alarmAttrs)
             mp.setDataSource(this, uri)
             mp.isLooping = true
             mp.prepare()
             mp.start()
             player = mp
+            true
         } catch (e: Exception) {
-            try {
-                val r = RingtoneManager.getRingtone(this, Settings.System.DEFAULT_ALARM_ALERT_URI)
-                    ?: RingtoneManager.getRingtone(this, Settings.System.DEFAULT_RINGTONE_URI)
-                if (r != null) {
-                    r.audioAttributes = attrs
-                    if (Build.VERSION.SDK_INT >= 28) r.isLooping = true
-                    r.play()
-                    ringtone = r
-                }
-            } catch (e2: Exception) {
-            }
+            false
+        }
+    }
+
+    private fun pauseSound() {
+        try {
+            if (player?.isPlaying == true) player?.pause()
+        } catch (e: Exception) {
+        }
+        try {
+            ringtone?.stop()
+        } catch (e: Exception) {
+        }
+    }
+
+    private fun resumeSound() {
+        try {
+            player?.start()
+        } catch (e: Exception) {
+        }
+        try {
+            ringtone?.play()
+        } catch (e: Exception) {
         }
     }
 
@@ -160,14 +292,15 @@ class AlarmService : Service() {
         }
         vibrator = v
         val effect = VibrationEffect.createWaveform(longArrayOf(0, 800, 600), 0)
-        val attrs = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build()
         try {
-            v?.vibrate(effect, attrs)
+            v?.vibrate(effect, alarmAttrs)
         } catch (e: Exception) {
         }
     }
 
-    private fun stopSound() {
+    private fun releaseAll() {
+        handler.removeCallbacks(timeoutR)
+        handler.removeCallbacks(speakR)
         try {
             player?.stop()
         } catch (e: Exception) {
@@ -181,17 +314,23 @@ class AlarmService : Service() {
         ringtone = null
         vibrator?.cancel()
         vibrator = null
-    }
-
-    private fun stopAll() {
-        stopSound()
-        handler.removeCallbacksAndMessages(null)
-        ringing = false
+        try {
+            tts?.stop()
+            tts?.shutdown()
+        } catch (e: Exception) {
+        }
+        tts = null
+        ttsReady = false
         try {
             if (wake?.isHeld == true) wake?.release()
         } catch (e: Exception) {
         }
         wake = null
+    }
+
+    private fun stopAll() {
+        ringing = false
+        releaseAll()
         sendBroadcast(Intent(ACTION_DONE).setPackage(packageName))
         sendBroadcast(Intent(MainActivity.ACTION_REFRESH).setPackage(packageName))
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
@@ -199,9 +338,8 @@ class AlarmService : Service() {
     }
 
     override fun onDestroy() {
-        stopSound()
-        handler.removeCallbacksAndMessages(null)
         ringing = false
+        releaseAll()
         super.onDestroy()
     }
 }

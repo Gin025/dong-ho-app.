@@ -4,10 +4,10 @@
     <color name="launcher_bg">#1A1A1A</color>
 
     <style name="AppTheme" parent="Theme.Material3.Dark.NoActionBar">
-        <item name="colorPrimary">#3E91FF</item>
+        <item name="colorPrimary">#8C7DF2</item>
         <item name="colorOnPrimary">#FFFFFF</item>
-        <item name="colorSecondary">#3E91FF</item>
-        <item name="colorAccent">#3E91FF</item>
+        <item name="colorSecondary">#8C7DF2</item>
+        <item name="colorAccent">#8C7DF2</item>
         <item name="android:windowBackground">@android:color/black</item>
         <item name="android:statusBarColor">@android:color/black</item>
         <item name="android:navigationBarColor">@android:color/black</item>

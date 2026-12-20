@@ -23,7 +23,7 @@ object Col {
     const val TEXT = 0xFFFFFFFF.toInt()
     const val SUB = 0xFF9A9AA0.toInt()
     const val DIM = 0xFF5A5A5E.toInt()
-    const val ACCENT = 0xFF3E91FF.toInt()
+    const val ACCENT = 0xFF8C7DF2.toInt()
     const val RED = 0xFFF0524A.toInt()
     const val BTN = 0xFF2C2C2E.toInt()
 }
@@ -100,7 +100,7 @@ fun formatWhen(ms: Long): String {
     return formatDate(c) + ", " + two(c.get(Calendar.HOUR_OF_DAY)) + ":" + two(c.get(Calendar.MINUTE))
 }
 
-fun untilText(at: Long): String {
+fun untilText(at: Long, newline: Boolean = false): String {
     var mins = (at - System.currentTimeMillis() + 59_999L) / 60_000L
     val d = mins / 1440
     mins %= 1440
@@ -110,7 +110,8 @@ fun untilText(at: Long): String {
     if (d > 0) parts.add("$d ngày")
     if (h > 0) parts.add("$h giờ")
     if (m > 0) parts.add("$m phút")
-    return if (parts.isEmpty()) "Báo thức sau chưa đầy 1 phút" else "Báo thức sau " + parts.joinToString(" ")
+    val sep = if (newline) "\n" else " "
+    return if (parts.isEmpty()) "Chuông báo sau" + sep + "chưa đầy 1 phút" else "Chuông báo sau" + sep + parts.joinToString(" ")
 }
 
 class RingView(c: Context) : View(c) {

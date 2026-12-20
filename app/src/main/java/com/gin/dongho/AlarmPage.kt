@@ -1,5 +1,6 @@
 package com.gin.dongho
 
+import android.content.Intent
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
@@ -14,7 +15,7 @@ import androidx.appcompat.widget.SwitchCompat
 import java.util.Calendar
 
 class AlarmPage(a: MainActivity) : Page(a) {
-    private val title = a.tv("", 26f).apply { gravity = Gravity.CENTER }
+    private val title = a.tv("", 28f).apply { gravity = Gravity.CENTER }
     private val subtitle = a.tv("", 15f, Col.SUB).apply { gravity = Gravity.CENTER }
     private val list = LinearLayout(a).apply {
         orientation = LinearLayout.VERTICAL
@@ -49,7 +50,7 @@ class AlarmPage(a: MainActivity) : Page(a) {
         list.removeAllViews()
         val alarms = Store.alarms(act)
         if (alarms.isEmpty()) {
-            val t = act.tv("Chưa có báo thức.\nBấm + ở góc trên để thêm.", 16f, Col.SUB)
+            val t = act.tv("Chưa có chuông báo.\nBấm + ở góc trên để thêm.", 16f, Col.SUB)
             t.gravity = Gravity.CENTER
             t.setPadding(0, act.dp(40), 0, 0)
             list.addView(t, lp(MATCH, WRAP))
@@ -61,10 +62,10 @@ class AlarmPage(a: MainActivity) : Page(a) {
     private fun updateHeader() {
         val next = Store.alarms(act).filter { it.enabled }.minOfOrNull { Scheduler.next(it) }
         if (next == null) {
-            title.text = "Tất cả báo thức đang tắt"
+            title.text = "Tất cả chuông báo\nđang tắt"
             subtitle.text = ""
         } else {
-            title.text = untilText(next)
+            title.text = untilText(next, true)
             subtitle.text = formatWhen(next)
         }
     }
@@ -117,79 +118,12 @@ class AlarmPage(a: MainActivity) : Page(a) {
     }
 
     private fun edit(old: Alarm?) {
-        val al = old?.copy() ?: Alarm(0, 6, 0)
-        val box = LinearLayout(act)
-        box.orientation = LinearLayout.VERTICAL
-        box.setPadding(act.dp(20), act.dp(12), act.dp(20), 0)
-
-        val pickers = LinearLayout(act)
-        pickers.orientation = LinearLayout.HORIZONTAL
-        pickers.gravity = Gravity.CENTER
-        val hp = act.wheel(23, al.hour)
-        val mp = act.wheel(59, al.minute)
-        pickers.addView(hp)
-        pickers.addView(act.tv(":", 34f).apply { setPadding(act.dp(14), 0, act.dp(14), 0) })
-        pickers.addView(mp)
-        box.addView(pickers, lp(MATCH, WRAP))
-
-        box.addView(act.tv("Lặp lại", 14f, Col.SUB).apply { setPadding(0, act.dp(14), 0, act.dp(8)) })
-        val row = LinearLayout(act)
-        row.orientation = LinearLayout.HORIZONTAL
-        row.gravity = Gravity.CENTER
-        var days = al.days
-        for (i in 0..6) {
-            val d = act.tv(DAY_SHORT[i], 13f, Col.TEXT, true)
-            d.gravity = Gravity.CENTER
-            val paint = {
-                val on = ((days shr i) and 1) == 1
-                d.background = roundBg(if (on) Col.ACCENT else Col.BTN, act.dp(18).toFloat())
-            }
-            paint()
-            d.setOnClickListener {
-                days = days xor (1 shl i)
-                paint()
-            }
-            row.addView(d, lp(act.dp(34), act.dp(34)).apply { setMargins(act.dp(2), 0, act.dp(2), 0) })
-        }
-        box.addView(row, lp(MATCH, WRAP))
-
-        val name = EditText(act)
-        name.hint = "Tên báo thức"
-        name.setText(al.label)
-        name.setSingleLine()
-        box.addView(name, lp(MATCH, WRAP).apply { topMargin = act.dp(14) })
-
-        val vib = CheckBox(act)
-        vib.text = "Rung"
-        vib.isChecked = al.vibrate
-        box.addView(vib)
-
-        val scroll = ScrollView(act)
-        scroll.addView(box)
-        val b = AlertDialog.Builder(act)
-            .setTitle(if (old == null) "Thêm báo thức" else "Sửa báo thức")
-            .setView(scroll)
-            .setNegativeButton("Hủy", null)
-            .setPositiveButton("Lưu") { _, _ ->
-                al.hour = hp.value
-                al.minute = mp.value
-                al.days = days
-                al.label = name.text.toString().trim()
-                al.vibrate = vib.isChecked
-                al.enabled = true
-                if (al.id == 0) al.id = Store.nextId(act)
-                Store.upsert(act, al)
-                Scheduler.schedule(act, al)
-                act.toast(untilText(Scheduler.next(al)))
-                refresh()
-            }
-        if (old != null) b.setNeutralButton("Xóa") { _, _ -> remove(al) }
-        b.show()
+        act.startActivity(Intent(act, EditAlarmActivity::class.java).putExtra("id", old?.id ?: 0))
     }
 
     private fun confirmDelete(al: Alarm) {
         AlertDialog.Builder(act)
-            .setMessage("Xóa báo thức " + two(al.hour) + ":" + two(al.minute) + "?")
+            .setMessage("Xóa chuông báo " + two(al.hour) + ":" + two(al.minute) + "?")
             .setPositiveButton("Xóa") { _, _ -> remove(al) }
             .setNegativeButton("Hủy", null)
             .show()

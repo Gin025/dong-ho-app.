@@ -16,19 +16,56 @@ data class Alarm(
     var days: Int = 0,
     var label: String = "",
     var enabled: Boolean = true,
-    var vibrate: Boolean = true
+    var vibrate: Boolean = true,
+    var soundOn: Boolean = true,
+    var sound: String = "",
+    var speak: Boolean = false,
+    var snoozeOn: Boolean = true,
+    var snoozeMin: Int = 5,
+    var snoozeTimes: Int = 3,
+    var bg: String = ""
 ) {
     fun repeats() = days != 0
 
     fun toJson(): JSONObject = JSONObject()
         .put("id", id).put("hour", hour).put("minute", minute).put("days", days)
         .put("label", label).put("enabled", enabled).put("vibrate", vibrate)
+        .put("soundOn", soundOn).put("sound", sound).put("speak", speak)
+        .put("snoozeOn", snoozeOn).put("snoozeMin", snoozeMin).put("snoozeTimes", snoozeTimes)
+        .put("bg", bg)
 
     companion object {
         fun fromJson(o: JSONObject) = Alarm(
             o.getInt("id"), o.getInt("hour"), o.getInt("minute"), o.optInt("days", 0),
-            o.optString("label", ""), o.optBoolean("enabled", true), o.optBoolean("vibrate", true)
+            o.optString("label", ""), o.optBoolean("enabled", true), o.optBoolean("vibrate", true),
+            o.optBoolean("soundOn", true), o.optString("sound", ""), o.optBoolean("speak", false),
+            o.optBoolean("snoozeOn", true), o.optInt("snoozeMin", 5), o.optInt("snoozeTimes", 3),
+            o.optString("bg", "")
         )
+    }
+}
+
+object Viet {
+    private val D = arrayOf("không", "một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "tám", "chín")
+
+    fun num(n: Int): String {
+        if (n < 10) return D[n]
+        val t = n / 10
+        val u = n % 10
+        val head = if (t == 1) "mười" else D[t] + " mươi"
+        if (u == 0) return head
+        val tail = when {
+            u == 1 && t >= 2 -> "mốt"
+            u == 4 && t >= 2 -> "tư"
+            u == 5 -> "lăm"
+            else -> D[u]
+        }
+        return "$head $tail"
+    }
+
+    fun time(h: Int, m: Int): String {
+        val mm = if (m < 10) "không " + D[m] else num(m)
+        return "Bây giờ là " + num(h) + " giờ " + mm
     }
 }
 
@@ -64,6 +101,27 @@ object Store {
         p(c).edit().putInt("nextId", n + 1).commit()
         return n
     }
+
+    fun timerCfg(c: Context): Alarm {
+        val s = p(c).getString("timerCfg", null)
+        val a = if (s != null) {
+            try {
+                Alarm.fromJson(JSONObject(s))
+            } catch (e: Exception) {
+                null
+            }
+        } else null
+        return (a ?: Alarm(Scheduler.TIMER_ID, 0, 0)).also {
+            it.id = Scheduler.TIMER_ID
+            it.snoozeOn = false
+        }
+    }
+
+    fun saveTimerCfg(c: Context, a: Alarm) {
+        p(c).edit().putString("timerCfg", a.toJson().toString()).commit()
+    }
+
+    fun config(c: Context, id: Int): Alarm? = if (id == Scheduler.TIMER_ID) timerCfg(c) else alarm(c, id)
 
     fun cities(c: Context): MutableList<String> =
         (p(c).getString("cities", null) ?: "Asia/Seoul,Asia/Tokyo,Europe/London,America/New_York")

@@ -58,7 +58,7 @@ class MainActivity : AppCompatActivity() {
         val bar = LinearLayout(this)
         bar.orientation = LinearLayout.HORIZONTAL
         bar.gravity = Gravity.CENTER_VERTICAL
-        listOf("Báo thức", "Giờ quốc tế", "Bấm giờ", "Hẹn giờ").forEachIndexed { i, n ->
+        listOf("Chuông báo", "Đồng hồ TG", "Bấm giờ", "Đếm giờ").forEachIndexed { i, n ->
             val t = tv(n, 14f, Col.SUB)
             t.gravity = Gravity.CENTER
             t.setOnClickListener { select(i) }
@@ -225,7 +225,8 @@ class MainActivity : AppCompatActivity() {
                     "1. Bật Tự khởi động cho app Đồng hồ.\n" +
                     "2. Đặt Pin thành Không hạn chế.\n" +
                     "3. Trong Quyền khác: cho phép Hiện trên màn hình khóa và Hiện cửa sổ bật lên khi chạy nền.\n" +
-                    "4. Cho phép Thông báo.\n\n" +
+                    "4. Cho phép Thông báo.\n" +
+                    "5. Muốn đọc giờ: cài giọng Tiếng Việt cho Google Text-to-Speech.\n\n" +
                     "Các mục này nằm trong nút ⋮ ở góc trên."
             )
             .setPositiveButton("Pin") { _, _ -> openBattery() }
