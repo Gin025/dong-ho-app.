@@ -44,6 +44,11 @@ class AlarmService : Service() {
         var bgUri = ""
         var typeToStop = false
         var phrase = ""
+        private val PHRASES_EN = listOf(
+            "Good morning", "Time to wake up", "I am awake", "No more snoozing",
+            "Today is a great day", "Rise and shine", "Drink a glass of water", "Start a new day",
+            "Open your eyes", "Get up now"
+        )
         private val PHRASES = listOf(
             "Chào buổi sáng", "Dậy đi thôi", "Tôi đã thức dậy", "Không ngủ nướng nữa",
             "Hôm nay thật tuyệt", "Đi học đúng giờ", "Uống một cốc nước", "Bắt đầu ngày mới",
@@ -102,16 +107,16 @@ class AlarmService : Service() {
         releaseAll()
         curId = i.getIntExtra("id", 0)
         cfg = Store.config(this, curId) ?: Alarm(curId, 0, 0)
-        curLabel = if (curId == Scheduler.TIMER_ID) "Hết giờ đếm" else cfg.label.ifBlank { "Chuông báo" }
+        curLabel = if (curId == Scheduler.TIMER_ID) tr("Hết giờ đếm", "Time's up") else cfg.label.ifBlank { tr("Chuông báo", "Alarm") }
         snoozeAllowed = canSnooze()
         snoozeMinutes = cfg.snoozeMin
         bgUri = cfg.bg
         typeToStop = cfg.typeToStop
-        phrase = PHRASES.random()
+        phrase = if (Lang.en(this)) PHRASES_EN.random() else PHRASES.random()
         ringing = true
 
         val nm = getSystemService(NotificationManager::class.java)
-        val ch = NotificationChannel(CHANNEL, "Chuông báo", NotificationManager.IMPORTANCE_HIGH)
+        val ch = NotificationChannel(CHANNEL, tr("Chuông báo", "Alarm"), NotificationManager.IMPORTANCE_HIGH)
         ch.setSound(null, null)
         ch.enableVibration(false)
         ch.lockscreenVisibility = NotificationCompat.VISIBILITY_PUBLIC
@@ -133,7 +138,7 @@ class AlarmService : Service() {
         val b = NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_alarm)
             .setContentTitle(curLabel)
-            .setContentText(two(now.get(Calendar.HOUR_OF_DAY)) + ":" + two(now.get(Calendar.MINUTE)) + " · Mở khóa để tắt")
+            .setContentText(two(now.get(Calendar.HOUR_OF_DAY)) + ":" + two(now.get(Calendar.MINUTE)) + " · " + tr("Mở khóa để tắt", "Unlock to dismiss"))
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
@@ -141,8 +146,8 @@ class AlarmService : Service() {
             .setContentIntent(fullPi)
             .setOngoing(true)
             .setAutoCancel(false)
-        if (snoozeAllowed) b.addAction(0, "Tạm dừng " + cfg.snoozeMin + " phút", snoozePi)
-        b.addAction(0, "Tắt", dismissPi)
+        if (snoozeAllowed) b.addAction(0, tr("Tạm dừng " + cfg.snoozeMin + " phút", "Snooze " + cfg.snoozeMin + " min"), snoozePi)
+        b.addAction(0, tr("Tắt", "Dismiss"), dismissPi)
         val n = b.build()
 
         if (Build.VERSION.SDK_INT >= 29) {
@@ -172,9 +177,10 @@ class AlarmService : Service() {
 
     private fun speechText(): String {
         val c = Calendar.getInstance()
-        val t = Viet.time(c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE))
+        val en = Lang.en(this)
+        val t = if (en) English.time(c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE)) else Viet.time(c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE))
         return if (curId == Scheduler.TIMER_ID) {
-            "Đã hết thời gian đếm giờ. $t"
+            (if (en) "Time's up. " else "Đã hết thời gian đếm giờ. ") + t
         } else if (cfg.label.isNotBlank()) {
             t + ". " + cfg.label
         } else t
@@ -187,9 +193,13 @@ class AlarmService : Service() {
                 if (!ringing) return@post
                 val t = tts
                 if (st == TextToSpeech.SUCCESS && t != null) {
-                    val r = t.setLanguage(Locale("vi", "VN"))
-                    if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) {
-                        t.setLanguage(Locale("vi"))
+                    if (Lang.en(this)) {
+                        t.setLanguage(Locale.US)
+                    } else {
+                        val r = t.setLanguage(Locale("vi", "VN"))
+                        if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) {
+                            t.setLanguage(Locale("vi"))
+                        }
                     }
                     t.setAudioAttributes(alarmAttrs)
                     t.setOnUtteranceProgressListener(object : UtteranceProgressListener() {

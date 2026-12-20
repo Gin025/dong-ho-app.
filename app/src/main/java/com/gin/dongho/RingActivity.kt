@@ -82,7 +82,7 @@ class RingActivity : AppCompatActivity() {
         root.setPadding(dp(24), dp(24), dp(24), dp(40))
 
         root.addView(View(this), lp(MATCH, 0, 1f))
-        root.addView(tv(AlarmService.curLabel.ifBlank { "Chuông báo" }, 24f).apply { gravity = Gravity.CENTER })
+        root.addView(tv(AlarmService.curLabel.ifBlank { tr("Chuông báo", "Alarm") }, 24f).apply { gravity = Gravity.CENTER })
         clock = tv("", 88f).apply {
             gravity = Gravity.CENTER
             typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
@@ -94,19 +94,19 @@ class RingActivity : AppCompatActivity() {
 
         if (AlarmService.snoozeAllowed) {
             root.addView(
-                pill("Tạm dừng " + AlarmService.snoozeMinutes + " phút", Col.BTN) { send(AlarmService.ACTION_SNOOZE) },
+                pill(tr("Tạm dừng " + AlarmService.snoozeMinutes + " phút", "Snooze " + AlarmService.snoozeMinutes + " min"), Col.BTN) { send(AlarmService.ACTION_SNOOZE) },
                 lp(MATCH, WRAP).apply { bottomMargin = dp(16) }
             )
         }
         if (AlarmService.typeToStop) {
-            root.addView(tv("Gõ câu sau để tắt chuông:", 15f).apply { gravity = Gravity.CENTER })
+            root.addView(tv(tr("Gõ câu sau để tắt chuông:", "Type this phrase to dismiss:"), 15f).apply { gravity = Gravity.CENTER })
             root.addView(tv(AlarmService.phrase, 24f, Col.TEXT, true).apply {
                 gravity = Gravity.CENTER
                 setPadding(0, dp(6), 0, dp(10))
             })
             val e = EditText(this)
             e.setSingleLine()
-            e.hint = "Gõ vào đây (có dấu hoặc không dấu đều được)"
+            e.hint = tr("Gõ vào đây (có dấu hoặc không dấu đều được)", "Type here")
             e.setTextColor(Col.TEXT)
             e.setHintTextColor(Col.SUB)
             e.background = roundBg(0xCC2C2C2E.toInt(), dp(16).toFloat())
@@ -114,11 +114,11 @@ class RingActivity : AppCompatActivity() {
             input = e
             root.addView(e, lp(MATCH, WRAP).apply { bottomMargin = dp(16) })
         }
-        val stop = pill("Tắt", Col.RED) { tryStop() }
+        val stop = pill(tr("Tắt", "Dismiss"), Col.RED) { tryStop() }
         stop.textSize = 22f
         stop.setPadding(dp(24), dp(22), dp(24), dp(22))
         root.addView(stop, lp(MATCH, WRAP))
-        hint = tv("Cần mở khóa máy để tắt chuông", 14f, Col.TEXT).apply {
+        hint = tv(tr("Cần mở khóa máy để tắt chuông", "Unlock your phone to dismiss"), 14f, Col.TEXT).apply {
             gravity = Gravity.CENTER
             setPadding(0, dp(10), 0, 0)
         }
@@ -148,7 +148,7 @@ class RingActivity : AppCompatActivity() {
         val e = input
         if (AlarmService.typeToStop && e != null) {
             if (norm(e.text.toString()) != norm(AlarmService.phrase)) {
-                if (e.text.isNotEmpty()) toast("Gõ chưa đúng, thử lại nhé")
+                if (e.text.isNotEmpty()) toast(tr("Gõ chưa đúng, thử lại nhé", "Not quite right, try again"))
                 e.requestFocus()
                 val imm = getSystemService(android.view.inputmethod.InputMethodManager::class.java)
                 imm?.showSoftInput(e, 0)

@@ -16,8 +16,8 @@ class StopwatchPage(a: MainActivity) : Page(a) {
         orientation = LinearLayout.VERTICAL
         setPadding(a.dp(24), 0, a.dp(24), 0)
     }
-    private val left = a.pill("Vòng", Col.BTN) { onLeft() }
-    private val right = a.pill("Bắt đầu", Col.ACCENT) { onRight() }
+    private val left = a.pill(a.tr("Vòng", "Lap"), Col.BTN) { onLeft() }
+    private val right = a.pill(a.tr("Bắt đầu", "Start"), Col.ACCENT) { onRight() }
 
     private var running = false
     private var base = 0L
@@ -88,9 +88,9 @@ class StopwatchPage(a: MainActivity) : Page(a) {
     }
 
     private fun updateButtons() {
-        right.text = if (running) "Dừng" else if (base > 0) "Tiếp tục" else "Bắt đầu"
+        right.text = if (running) act.tr("Dừng", "Stop") else if (base > 0) act.tr("Tiếp tục", "Resume") else act.tr("Bắt đầu", "Start")
         right.background = roundBg(if (running) Col.RED else Col.ACCENT, act.dp(32).toFloat())
-        left.text = if (running) "Vòng" else "Đặt lại"
+        left.text = if (running) act.tr("Vòng", "Lap") else act.tr("Đặt lại", "Reset")
         val can = running || base > 0
         left.isEnabled = can
         left.alpha = if (can) 1f else 0.4f
@@ -99,7 +99,7 @@ class StopwatchPage(a: MainActivity) : Page(a) {
     private fun renderLaps() {
         lapsBox.removeAllViews()
         if (laps.isEmpty()) return
-        lapsBox.addView(row("Vòng", "Thời gian vòng", "Tổng", Col.SUB, 13f))
+        lapsBox.addView(row(act.tr("Vòng", "Lap"), act.tr("Thời gian vòng", "Lap time"), act.tr("Tổng", "Total"), Col.SUB, 13f))
         for (i in laps.indices.reversed()) {
             val lap = laps[i] - if (i > 0) laps[i - 1] else 0L
             lapsBox.addView(row(two(i + 1), fmt(lap), fmt(laps[i]), Col.TEXT, 17f))

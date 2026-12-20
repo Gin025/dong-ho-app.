@@ -58,7 +58,7 @@ class MainActivity : AppCompatActivity() {
         val bar = LinearLayout(this)
         bar.orientation = LinearLayout.HORIZONTAL
         bar.gravity = Gravity.CENTER_VERTICAL
-        listOf("Chuông báo", "Đồng hồ TG", "Bấm giờ", "Đếm giờ").forEachIndexed { i, n ->
+        (if (Lang.en(this)) listOf("Alarm", "World clock", "Stopwatch", "Timer") else listOf("Chuông báo", "Đồng hồ TG", "Bấm giờ", "Đếm giờ")).forEachIndexed { i, n ->
             val t = tv(n, 14f, Col.SUB)
             t.gravity = Gravity.CENTER
             t.setOnClickListener { select(i) }
@@ -158,26 +158,27 @@ class MainActivity : AppCompatActivity() {
     fun showMenu(anchor: View) {
         val items = mutableListOf<Action>()
         val on = NextNotif.enabled(this)
-        items.add(Action(if (on) "Tắt thanh thông báo cố định" else "Bật thanh thông báo cố định") {
+        items.add(Action(tr("Ngôn ngữ / Language", "Language / Ngôn ngữ")) { languageDialog() })
+        items.add(Action(if (on) tr("Tắt thanh thông báo cố định", "Hide next-alarm notification") else tr("Bật thanh thông báo cố định", "Show next-alarm notification")) {
             Store.setBool(this, "nextNotif", !on)
             NextNotif.update(this)
-            toast(if (on) "Đã tắt thanh thông báo cố định" else "Đã bật thanh thông báo cố định")
+            toast(if (on) tr("Đã tắt thanh thông báo cố định", "Notification hidden") else tr("Đã bật thanh thông báo cố định", "Notification shown"))
         })
-        items.add(Action("Hướng dẫn thiết lập") { setupGuide() })
-        items.add(Action("Tự khởi động") { openAutostart() })
-        items.add(Action("Pin: Không hạn chế") { openBattery() })
-        items.add(Action("Quyền khác (màn hình khóa, cửa sổ bật lên)") { openMiuiPerms() })
+        items.add(Action(tr("Hướng dẫn thiết lập", "Setup guide")) { setupGuide() })
+        items.add(Action(tr("Tự khởi động", "Autostart")) { openAutostart() })
+        items.add(Action(tr("Pin: Không hạn chế", "Battery: No restrictions")) { openBattery() })
+        items.add(Action(tr("Quyền khác (màn hình khóa, cửa sổ bật lên)", "Other permissions (lock screen, pop-ups)")) { openMiuiPerms() })
         if (Build.VERSION.SDK_INT >= 31) {
-            items.add(Action("Quyền báo thức chính xác") {
+            items.add(Action(tr("Quyền báo thức chính xác", "Exact alarm permission")) {
                 open(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, pkgUri()), details())
             })
         }
         if (Build.VERSION.SDK_INT >= 34) {
-            items.add(Action("Quyền báo thức toàn màn hình") {
+            items.add(Action(tr("Quyền báo thức toàn màn hình", "Full-screen alarm permission")) {
                 open(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, pkgUri()), details())
             })
         }
-        items.add(Action("Thông tin ứng dụng") { open(details()) })
+        items.add(Action(tr("Thông tin ứng dụng", "App info")) { open(details()) })
         val pm = PopupMenu(this, anchor)
         items.forEachIndexed { i, a -> pm.menu.add(0, i, i, a.label) }
         pm.setOnMenuItemClickListener {
@@ -199,7 +200,7 @@ class MainActivity : AppCompatActivity() {
             } catch (e: Exception) {
             }
         }
-        toast("Không mở được. Vào Cài đặt > Ứng dụng > Đồng hồ để chỉnh.")
+        toast(tr("Không mở được. Vào Cài đặt > Ứng dụng > Đồng hồ để chỉnh.", "Could not open. Go to Settings > Apps > Clock."))
     }
 
     private fun openAutostart() {
@@ -221,7 +222,7 @@ class MainActivity : AppCompatActivity() {
                     "com.miui.powerkeeper",
                     "com.miui.powerkeeper.ui.HiddenAppsConfigActivity"
                 )
-            ).putExtra("package_name", packageName).putExtra("package_label", "Đồng hồ"),
+            ).putExtra("package_name", packageName).putExtra("package_label", tr("Đồng hồ", "Clock")),
             Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkgUri()),
             details()
         )
@@ -241,9 +242,16 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupGuide() {
         AlertDialog.Builder(this)
-            .setTitle("Thiết lập để báo thức kêu đúng giờ")
+            .setTitle(tr("Thiết lập để báo thức kêu đúng giờ", "Setup so alarms ring on time"))
             .setMessage(
-                "Nhiều máy Android hay tự tắt app chạy ngầm, nên bạn cần:\n\n" +
+                if (Lang.en(this)) "Many Android phones stop apps in the background, so please:\n\n" +
+                    "1. Turn on Autostart for this app.\n" +
+                    "2. Set Battery to No restrictions.\n" +
+                    "3. In Other permissions: allow Show on lock screen and Display pop-up windows while running in the background.\n" +
+                    "4. Allow notifications.\n" +
+                    "5. To read the time aloud: install a text-to-speech voice.\n\n" +
+                    "These options are in the ⋮ button at the top."
+                else "Nhiều máy Android hay tự tắt app chạy ngầm, nên bạn cần:\n\n" +
                     "1. Bật Tự khởi động cho app Đồng hồ.\n" +
                     "2. Đặt Pin thành Không hạn chế.\n" +
                     "3. Trong Quyền khác: cho phép Hiện trên màn hình khóa và Hiện cửa sổ bật lên khi chạy nền.\n" +
@@ -251,9 +259,27 @@ class MainActivity : AppCompatActivity() {
                     "5. Muốn đọc giờ: cài giọng Tiếng Việt cho Google Text-to-Speech.\n\n" +
                     "Các mục này nằm trong nút ⋮ ở góc trên."
             )
-            .setPositiveButton("Pin") { _, _ -> openBattery() }
-            .setNeutralButton("Tự khởi động") { _, _ -> openAutostart() }
-            .setNegativeButton("Để sau", null)
+            .setPositiveButton(tr("Pin", "Battery")) { _, _ -> openBattery() }
+            .setNeutralButton(tr("Tự khởi động", "Autostart")) { _, _ -> openAutostart() }
+            .setNegativeButton(tr("Để sau", "Later"), null)
+            .show()
+    }
+
+    private fun languageDialog() {
+        val modes = arrayOf("auto", "vi", "en")
+        val names = arrayOf(tr("Tự động (theo máy)", "Automatic (phone language)"), "Tiếng Việt", "English")
+        val cur = modes.indexOf(Lang.mode(this)).coerceAtLeast(0)
+        AlertDialog.Builder(this)
+            .setTitle(tr("Ngôn ngữ", "Language"))
+            .setSingleChoiceItems(names, cur) { d, w ->
+                d.dismiss()
+                if (modes[w] != Lang.mode(this)) {
+                    Store.putS(this, "lang", modes[w])
+                    NextNotif.update(this)
+                    recreate()
+                }
+            }
+            .setNegativeButton(tr("Hủy", "Cancel"), null)
             .show()
     }
 }

@@ -52,7 +52,7 @@ class AlarmPage(a: MainActivity) : Page(a) {
         list.removeAllViews()
         val alarms = Store.alarms(act)
         if (alarms.isEmpty()) {
-            val t = act.tv("Chưa có chuông báo.\nBấm + ở góc trên để thêm.", 16f, Col.SUB)
+            val t = act.tv(act.tr("Chưa có chuông báo.\nBấm + ở góc trên để thêm.", "No alarms yet.\nTap + at the top to add one."), 16f, Col.SUB)
             t.gravity = Gravity.CENTER
             t.setPadding(0, act.dp(40), 0, 0)
             list.addView(t, lp(MATCH, WRAP))
@@ -87,11 +87,11 @@ class AlarmPage(a: MainActivity) : Page(a) {
     private fun updateHeader() {
         val next = Store.alarms(act).filter { it.enabled }.minOfOrNull { Scheduler.next(it) }
         if (next == null) {
-            title.text = "Tất cả chuông báo\nđang tắt"
+            title.text = act.tr("Tất cả chuông báo\nđang tắt", "All alarms\nare off")
             subtitle.text = ""
         } else {
-            title.text = untilText(next, true)
-            subtitle.text = formatWhen(next)
+            title.text = act.untilText(next, true)
+            subtitle.text = act.formatWhen(next)
         }
     }
 
@@ -112,7 +112,7 @@ class AlarmPage(a: MainActivity) : Page(a) {
             if (on) al.skip = 0L
             Store.upsert(act, al)
             Scheduler.schedule(act, al)
-            if (on) act.toast(untilText(Scheduler.next(al)))
+            if (on) act.toast(act.untilText(Scheduler.next(al)))
             list.post { refresh() }
         }
         c.addView(sw)
@@ -128,14 +128,14 @@ class AlarmPage(a: MainActivity) : Page(a) {
         if (al.days == 0) {
             val n = Calendar.getInstance().apply { timeInMillis = Scheduler.next(al) }
             val today = Calendar.getInstance()
-            return if (n.get(Calendar.DAY_OF_YEAR) == today.get(Calendar.DAY_OF_YEAR)) "Hôm nay" else "Ngày mai"
+            return if (n.get(Calendar.DAY_OF_YEAR) == today.get(Calendar.DAY_OF_YEAR)) act.tr("Hôm nay", "Today") else act.tr("Ngày mai", "Tomorrow")
         }
-        if (al.days == 0x7F) return "Hằng ngày"
+        if (al.days == 0x7F) return act.tr("Hằng ngày", "Every day")
         val sb = SpannableStringBuilder()
         for (i in 0..6) {
             val on = ((al.days shr i) and 1) == 1
             val st = sb.length
-            sb.append(DAY_SHORT[i])
+            sb.append(act.dayShort(i))
             val color = if (on) (if (al.enabled) Col.ACCENT else Col.SUB) else Col.DIM
             sb.setSpan(ForegroundColorSpan(color), st, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             if (i < 6) sb.append("  ")
@@ -149,9 +149,9 @@ class AlarmPage(a: MainActivity) : Page(a) {
 
     private fun confirmDelete(al: Alarm) {
         AlertDialog.Builder(act)
-            .setMessage("Xóa chuông báo " + two(al.hour) + ":" + two(al.minute) + "?")
-            .setPositiveButton("Xóa") { _, _ -> remove(al) }
-            .setNegativeButton("Hủy", null)
+            .setMessage(act.tr("Xóa chuông báo ", "Delete alarm ") + two(al.hour) + ":" + two(al.minute) + "?")
+            .setPositiveButton(act.tr("Xóa", "Delete")) { _, _ -> remove(al) }
+            .setNegativeButton(act.tr("Hủy", "Cancel"), null)
             .show()
     }
 

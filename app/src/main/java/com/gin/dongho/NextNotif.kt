@@ -17,7 +17,7 @@ object NextNotif {
 
     fun enabled(c: Context) = Store.flag(c, "nextNotif", true)
 
-    fun shortWhen(at: Long): String {
+    fun shortWhen(ctx: Context, at: Long): String {
         val c = Calendar.getInstance().apply { timeInMillis = at }
         val today = Calendar.getInstance()
         val tomorrow = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, 1) }
@@ -25,9 +25,9 @@ object NextNotif {
         fun same(a: Calendar, b: Calendar) =
             a.get(Calendar.YEAR) == b.get(Calendar.YEAR) && a.get(Calendar.DAY_OF_YEAR) == b.get(Calendar.DAY_OF_YEAR)
         return when {
-            same(c, today) -> "Hôm nay $hm"
-            same(c, tomorrow) -> "Ngày mai $hm"
-            else -> c.get(Calendar.DAY_OF_MONTH).toString() + "/" + (c.get(Calendar.MONTH) + 1) + " " + hm
+            same(c, today) -> ctx.tr("Hôm nay ", "Today ") + hm
+            same(c, tomorrow) -> ctx.tr("Ngày mai ", "Tomorrow ") + hm
+            else -> if (Lang.en(ctx)) (c.get(Calendar.MONTH) + 1).toString() + "/" + c.get(Calendar.DAY_OF_MONTH) + " " + hm else c.get(Calendar.DAY_OF_MONTH).toString() + "/" + (c.get(Calendar.MONTH) + 1) + " " + hm
         }
     }
 
@@ -39,7 +39,7 @@ object NextNotif {
             return
         }
         val at = Scheduler.next(best)
-        val ch = NotificationChannel(CH, "Chuông báo tiếp theo", NotificationManager.IMPORTANCE_DEFAULT)
+        val ch = NotificationChannel(CH, c.tr("Chuông báo tiếp theo", "Next alarm"), NotificationManager.IMPORTANCE_DEFAULT)
         ch.setSound(null, null)
         ch.enableVibration(false)
         ch.setShowBadge(false)
@@ -61,8 +61,8 @@ object NextNotif {
         )
         val n = NotificationCompat.Builder(c, CH)
             .setSmallIcon(R.drawable.ic_alarm)
-            .setContentTitle(shortWhen(at))
-            .setContentText(if (best.label.isNotBlank()) best.label else "Chuông báo tiếp theo")
+            .setContentTitle(shortWhen(c, at))
+            .setContentText(if (best.label.isNotBlank()) best.label else c.tr("Chuông báo tiếp theo", "Next alarm"))
             .setOngoing(true)
             .setSilent(true)
             .setOnlyAlertOnce(true)
@@ -70,7 +70,7 @@ object NextNotif {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setContentIntent(open)
-            .addAction(0, if (best.repeats()) "Bỏ qua lần này" else "Tắt chuông này", skipPi)
+            .addAction(0, if (best.repeats()) c.tr("Bỏ qua lần này", "Skip this time") else c.tr("Tắt chuông này", "Turn off"), skipPi)
             .build()
         try {
             nm.notify(ID, n)
@@ -109,12 +109,12 @@ class RefreshReceiver : BroadcastReceiver() {
                     a.skip = at
                     Store.upsert(c, a)
                     Scheduler.schedule(c, a)
-                    c.toast("Đã bỏ qua chuông $hm lần này")
+                    c.toast(c.tr("Đã bỏ qua chuông $hm lần này", "Skipped $hm this time"))
                 } else {
                     a.enabled = false
                     Store.upsert(c, a)
                     Scheduler.cancel(c, a.id)
-                    c.toast("Đã tắt chuông $hm")
+                    c.toast(c.tr("Đã tắt chuông $hm", "Alarm $hm turned off"))
                 }
                 c.sendBroadcast(Intent(MainActivity.ACTION_REFRESH).setPackage(c.packageName))
             }

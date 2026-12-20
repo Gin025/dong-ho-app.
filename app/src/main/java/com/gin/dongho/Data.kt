@@ -71,6 +71,31 @@ object Viet {
     }
 }
 
+object English {
+    private val ONES = arrayOf(
+        "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+        "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"
+    )
+    private val TENS = arrayOf("", "", "twenty", "thirty", "forty", "fifty")
+
+    fun num(n: Int): String {
+        if (n < 20) return ONES[n]
+        val t = TENS[n / 10]
+        return if (n % 10 == 0) t else t + " " + ONES[n % 10]
+    }
+
+    fun time(h: Int, m: Int): String {
+        val h12 = if (h % 12 == 0) 12 else h % 12
+        val ap = if (h < 12) "A M" else "P M"
+        val mm = when {
+            m == 0 -> "o'clock"
+            m < 10 -> "oh " + ONES[m]
+            else -> num(m)
+        }
+        return "It's " + num(h12) + " " + mm + " " + ap
+    }
+}
+
 object Store {
     private fun p(c: Context) = c.getSharedPreferences("dongho", Context.MODE_PRIVATE)
 

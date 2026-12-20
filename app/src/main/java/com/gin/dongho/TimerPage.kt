@@ -24,8 +24,8 @@ class TimerPage(a: MainActivity) : Page(a) {
         typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
     }
     private val totalTv = a.tv("", 15f, Col.SUB).apply { gravity = Gravity.CENTER }
-    private val left = a.pill("Hủy", Col.BTN) { cancel() }
-    private val right = a.pill("Bắt đầu", Col.ACCENT) { onRight() }
+    private val left = a.pill(a.tr("Hủy", "Cancel"), Col.BTN) { cancel() }
+    private val right = a.pill(a.tr("Bắt đầu", "Start"), Col.ACCENT) { onRight() }
     private var lastState = -1
     private val soundSub = a.tv("", 13f, Col.ACCENT)
     override val view: View
@@ -38,7 +38,7 @@ class TimerPage(a: MainActivity) : Page(a) {
         val pickers = LinearLayout(a)
         pickers.orientation = LinearLayout.HORIZONTAL
         pickers.gravity = Gravity.CENTER
-        val names = listOf("Giờ", "Phút", "Giây")
+        val names = listOf(a.tr("Giờ", "Hours"), a.tr("Phút", "Minutes"), a.tr("Giây", "Seconds"))
         val wheels = listOf(hp, mp, sp)
         for (i in 0..2) {
             labels.addView(a.tv(names[i], 14f, Col.SUB).apply { gravity = Gravity.CENTER }, lp(0, WRAP, 1f))
@@ -51,7 +51,7 @@ class TimerPage(a: MainActivity) : Page(a) {
         presets.orientation = LinearLayout.HORIZONTAL
         presets.setPadding(a.dp(16), a.dp(24), a.dp(16), 0)
         for (m in listOf(1, 3, 5, 10, 15, 30, 60)) {
-            val label = if (m == 60) "1 giờ" else "$m phút"
+            val label = if (m == 60) a.tr("1 giờ", "1 hour") else m.toString() + a.tr(" phút", " min")
             val p = a.pill(label, Col.CARD) {
                 hp.value = m / 60
                 mp.value = m % 60
@@ -67,7 +67,7 @@ class TimerPage(a: MainActivity) : Page(a) {
 
         val soundCard = a.card()
         soundCard.orientation = LinearLayout.VERTICAL
-        soundCard.addView(a.tv("Âm thanh đếm giờ", 17f))
+        soundCard.addView(a.tv(a.tr("Âm thanh đếm giờ", "Timer sound"), 17f))
         soundCard.addView(soundSub)
         soundCard.setOnClickListener {
             act.startActivity(Intent(act, EditAlarmActivity::class.java).putExtra("timer", true))
@@ -111,7 +111,7 @@ class TimerPage(a: MainActivity) : Page(a) {
             IDLE -> {
                 val total = (hp.value * 3600L + mp.value * 60L + sp.value) * 1000L
                 if (total <= 0) {
-                    act.toast("Hãy chọn thời gian trước")
+                    act.toast(act.tr("Hãy chọn thời gian trước", "Set a time first"))
                     return
                 }
                 Store.setTimer(act, now + total, 0L, total)
@@ -145,25 +145,25 @@ class TimerPage(a: MainActivity) : Page(a) {
         left.visibility = if (st == IDLE) View.GONE else View.VISIBLE
         when (st) {
             IDLE -> {
-                right.text = "Bắt đầu"
+                right.text = act.tr("Bắt đầu", "Start")
                 right.background = roundBg(Col.ACCENT, act.dp(32).toFloat())
             }
             RUN -> {
-                right.text = "Tạm dừng"
+                right.text = act.tr("Tạm dừng", "Pause")
                 right.background = roundBg(Col.RED, act.dp(32).toFloat())
             }
             else -> {
-                right.text = "Tiếp tục"
+                right.text = act.tr("Tiếp tục", "Resume")
                 right.background = roundBg(Col.ACCENT, act.dp(32).toFloat())
             }
         }
         val cfg = Store.timerCfg(act)
         val parts = mutableListOf<String>()
-        if (cfg.soundOn) parts.add("Chuông")
-        if (cfg.speak) parts.add("Đọc giờ")
-        if (cfg.vibrate) parts.add("Rung")
-        soundSub.text = if (parts.isEmpty()) "Tắt hết" else parts.joinToString(", ")
-        totalTv.text = "Tổng " + fmt(Store.timerTotal(act) / 1000L)
+        if (cfg.soundOn) parts.add(act.tr("Chuông", "Sound"))
+        if (cfg.speak) parts.add(act.tr("Đọc giờ", "Read time"))
+        if (cfg.vibrate) parts.add(act.tr("Rung", "Vibrate"))
+        soundSub.text = if (parts.isEmpty()) act.tr("Tắt hết", "All off") else parts.joinToString(", ")
+        totalTv.text = act.tr("Tổng ", "Total ") + fmt(Store.timerTotal(act) / 1000L)
         tick()
     }
 

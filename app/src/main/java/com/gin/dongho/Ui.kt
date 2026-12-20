@@ -31,8 +31,24 @@ object Col {
 const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
 const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
 
-val DAY_SHORT = arrayOf("T2", "T3", "T4", "T5", "T6", "T7", "CN")
-private val DOW_NAME = arrayOf("", "CN", "T2", "T3", "T4", "T5", "T6", "T7")
+private val DAY_VI = arrayOf("T2", "T3", "T4", "T5", "T6", "T7", "CN")
+private val DAY_EN = arrayOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+private val MON_EN = arrayOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+
+object Lang {
+    fun mode(c: Context): String = Store.getS(c, "lang").ifBlank { "auto" }
+    fun en(c: Context): Boolean = when (mode(c)) {
+        "en" -> true
+        "vi" -> false
+        else -> Locale.getDefault().language != "vi"
+    }
+}
+
+fun Context.tr(vi: String, en: String): String = if (Lang.en(this)) en else vi
+
+fun Context.dayShort(i: Int): String = if (Lang.en(this)) DAY_EN[i] else DAY_VI[i]
+
+fun Context.dayOfWeek(c: Calendar): String = dayShort((c.get(Calendar.DAY_OF_WEEK) + 5) % 7)
 
 class Action(val label: String, val fn: (View) -> Unit)
 
@@ -90,28 +106,33 @@ fun Context.wheel(max: Int, v: Int): NumberPicker {
     return n
 }
 
-fun formatDate(c: Calendar): String =
-    DOW_NAME[c.get(Calendar.DAY_OF_WEEK)] + ", " + c.get(Calendar.DAY_OF_MONTH) +
-        " thg " + (c.get(Calendar.MONTH) + 1)
+fun Context.formatDate(c: Calendar): String =
+    if (Lang.en(this)) {
+        dayOfWeek(c) + ", " + MON_EN[c.get(Calendar.MONTH)] + " " + c.get(Calendar.DAY_OF_MONTH)
+    } else {
+        dayOfWeek(c) + ", " + c.get(Calendar.DAY_OF_MONTH) + " thg " + (c.get(Calendar.MONTH) + 1)
+    }
 
-fun formatWhen(ms: Long): String {
+fun Context.formatWhen(ms: Long): String {
     val c = Calendar.getInstance()
     c.timeInMillis = ms
     return formatDate(c) + ", " + two(c.get(Calendar.HOUR_OF_DAY)) + ":" + two(c.get(Calendar.MINUTE))
 }
 
-fun untilText(at: Long, newline: Boolean = false): String {
+fun Context.untilText(at: Long, newline: Boolean = false): String {
     var mins = (at - System.currentTimeMillis() + 59_999L) / 60_000L
     val d = mins / 1440
     mins %= 1440
     val h = mins / 60
     val m = mins % 60
+    val en = Lang.en(this)
     val parts = mutableListOf<String>()
-    if (d > 0) parts.add("$d ngày")
-    if (h > 0) parts.add("$h giờ")
-    if (m > 0) parts.add("$m phút")
+    if (d > 0) parts.add(if (en) "$d d" else "$d ngày")
+    if (h > 0) parts.add(if (en) "$h h" else "$h giờ")
+    if (m > 0) parts.add(if (en) "$m min" else "$m phút")
     val sep = if (newline) "\n" else " "
-    return if (parts.isEmpty()) "Chuông báo sau" + sep + "chưa đầy 1 phút" else "Chuông báo sau" + sep + parts.joinToString(" ")
+    val head = tr("Chuông báo sau", "Alarm in")
+    return if (parts.isEmpty()) head + sep + tr("chưa đầy 1 phút", "less than 1 min") else head + sep + parts.joinToString(" ")
 }
 
 class RingView(c: Context) : View(c) {

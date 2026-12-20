@@ -1,5 +1,6 @@
 package com.gin.dongho
 
+import android.content.Context
 import android.graphics.Typeface
 import android.view.Gravity
 import android.view.View
@@ -13,15 +14,15 @@ import java.util.TimeZone
 class WorldPage(a: MainActivity) : Page(a) {
     companion object {
         val CITIES = listOf(
-            "Asia/Ho_Chi_Minh" to "Hà Nội / TP.HCM",
+            "Asia/Ho_Chi_Minh" to "Hà Nội / TP.HCM|Hanoi / Ho Chi Minh City",
             "Asia/Bangkok" to "Bangkok",
             "Asia/Singapore" to "Singapore",
             "Asia/Kuala_Lumpur" to "Kuala Lumpur",
             "Asia/Jakarta" to "Jakarta",
             "Asia/Manila" to "Manila",
-            "Asia/Shanghai" to "Bắc Kinh",
-            "Asia/Hong_Kong" to "Hồng Kông",
-            "Asia/Taipei" to "Đài Bắc",
+            "Asia/Shanghai" to "Bắc Kinh|Beijing",
+            "Asia/Hong_Kong" to "Hồng Kông|Hong Kong",
+            "Asia/Taipei" to "Đài Bắc|Taipei",
             "Asia/Seoul" to "Seoul",
             "Asia/Tokyo" to "Tokyo",
             "Australia/Sydney" to "Sydney",
@@ -38,7 +39,11 @@ class WorldPage(a: MainActivity) : Page(a) {
             "America/Sao_Paulo" to "São Paulo"
         )
 
-        fun name(z: String) = CITIES.firstOrNull { it.first == z }?.second ?: z
+        fun name(c: Context, z: String): String {
+            val n = CITIES.firstOrNull { it.first == z }?.second ?: return z
+            val parts = n.split("|")
+            return if (parts.size > 1 && Lang.en(c)) parts[1] else parts[0]
+        }
     }
 
     private class Row(val zone: String, val time: TextView, val diff: TextView)
@@ -77,7 +82,7 @@ class WorldPage(a: MainActivity) : Page(a) {
             c.gravity = Gravity.CENTER_VERTICAL
             val left = LinearLayout(act)
             left.orientation = LinearLayout.VERTICAL
-            left.addView(act.tv(name(z), 18f))
+            left.addView(act.tv(name(act, z), 18f))
             val diff = act.tv("", 13f, Col.SUB)
             left.addView(diff)
             c.addView(left, lp(0, WRAP, 1f))
@@ -85,12 +90,12 @@ class WorldPage(a: MainActivity) : Page(a) {
             c.addView(time)
             c.setOnLongClickListener {
                 AlertDialog.Builder(act)
-                    .setMessage("Bỏ " + name(z) + " khỏi danh sách?")
-                    .setPositiveButton("Bỏ") { _, _ ->
+                    .setMessage(act.tr("Bỏ " + name(act, z) + " khỏi danh sách?", "Remove " + name(act, z) + "?"))
+                    .setPositiveButton(act.tr("Bỏ", "Remove")) { _, _ ->
                         Store.saveCities(act, Store.cities(act).filter { it != z })
                         refresh()
                     }
-                    .setNegativeButton("Hủy", null)
+                    .setNegativeButton(act.tr("Hủy", "Cancel"), null)
                     .show()
                 true
             }
@@ -98,7 +103,7 @@ class WorldPage(a: MainActivity) : Page(a) {
             list.addView(c, lp(MATCH, WRAP).apply { bottomMargin = act.dp(10) })
         }
         if (rows.isEmpty()) {
-            val t = act.tv("Bấm + để thêm thành phố.", 16f, Col.SUB)
+            val t = act.tv(act.tr("Bấm + để thêm thành phố.", "Tap + to add a city."), 16f, Col.SUB)
             t.gravity = Gravity.CENTER
             t.setPadding(0, act.dp(40), 0, 0)
             list.addView(t, lp(MATCH, WRAP))
@@ -115,7 +120,7 @@ class WorldPage(a: MainActivity) : Page(a) {
         val local = Calendar.getInstance()
         clock.text = two(local.get(Calendar.HOUR_OF_DAY)) + ":" + two(local.get(Calendar.MINUTE)) +
             ":" + two(local.get(Calendar.SECOND))
-        date.text = formatDate(local)
+        date.text = act.formatDate(local)
         val localTz = TimeZone.getDefault()
         for (r in rows) {
             val tz = TimeZone.getTimeZone(r.zone)
@@ -125,40 +130,40 @@ class WorldPage(a: MainActivity) : Page(a) {
             val dayKey = cal.get(Calendar.YEAR) * 1000 + cal.get(Calendar.DAY_OF_YEAR)
             val localKey = local.get(Calendar.YEAR) * 1000 + local.get(Calendar.DAY_OF_YEAR)
             val day = when {
-                dayKey > localKey -> "Ngày mai"
-                dayKey < localKey -> "Hôm qua"
-                else -> "Hôm nay"
+                dayKey > localKey -> act.tr("Ngày mai", "Tomorrow")
+                dayKey < localKey -> act.tr("Hôm qua", "Yesterday")
+                else -> act.tr("Hôm nay", "Today")
             }
             r.diff.text = day + ", " + offText(off)
         }
     }
 
     private fun offText(off: Int): String {
-        if (off == 0) return "cùng giờ"
+        if (off == 0) return act.tr("cùng giờ", "same time")
         val a = kotlin.math.abs(off)
         val h = a / 60
         val m = a % 60
         var s = ""
-        if (h > 0) s += "$h giờ"
-        if (m > 0) s += (if (s.isEmpty()) "" else " ") + "$m phút"
-        return (if (off > 0) "nhanh hơn " else "chậm hơn ") + s
+        if (h > 0) s += h.toString() + act.tr(" giờ", " h")
+        if (m > 0) s += (if (s.isEmpty()) "" else " ") + m.toString() + act.tr(" phút", " min")
+        return (if (off > 0) act.tr("nhanh hơn ", "ahead ") else act.tr("chậm hơn ", "behind ")) + s
     }
 
     private fun add() {
         val saved = Store.cities(act)
         val avail = CITIES.filter { it.first !in saved }
         if (avail.isEmpty()) {
-            act.toast("Đã thêm hết thành phố")
+            act.toast(act.tr("Đã thêm hết thành phố", "All cities added"))
             return
         }
         AlertDialog.Builder(act)
-            .setTitle("Thêm thành phố")
-            .setItems(avail.map { it.second }.toTypedArray()) { _, which ->
+            .setTitle(act.tr("Thêm thành phố", "Add city"))
+            .setItems(avail.map { name(act, it.first) }.toTypedArray()) { _, which ->
                 saved.add(avail[which].first)
                 Store.saveCities(act, saved)
                 refresh()
             }
-            .setNegativeButton("Hủy", null)
+            .setNegativeButton(act.tr("Hủy", "Cancel"), null)
             .show()
     }
 }
