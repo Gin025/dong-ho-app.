@@ -21,7 +21,7 @@ object NextNotif {
         val c = Calendar.getInstance().apply { timeInMillis = at }
         val today = Calendar.getInstance()
         val tomorrow = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, 1) }
-        val hm = two(c.get(Calendar.HOUR_OF_DAY)) + ":" + two(c.get(Calendar.MINUTE))
+        val hm = ctx.hm(c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE))
         fun same(a: Calendar, b: Calendar) =
             a.get(Calendar.YEAR) == b.get(Calendar.YEAR) && a.get(Calendar.DAY_OF_YEAR) == b.get(Calendar.DAY_OF_YEAR)
         return when {

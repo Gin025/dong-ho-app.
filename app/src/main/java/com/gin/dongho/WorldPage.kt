@@ -118,14 +118,20 @@ class WorldPage(a: MainActivity) : Page(a) {
         if (s == lastSec) return
         lastSec = s
         val local = Calendar.getInstance()
-        clock.text = two(local.get(Calendar.HOUR_OF_DAY)) + ":" + two(local.get(Calendar.MINUTE)) +
-            ":" + two(local.get(Calendar.SECOND))
+        val lh = local.get(Calendar.HOUR_OF_DAY)
+        clock.text = if (Prefs.fmt12(act)) {
+            val h12 = if (lh % 12 == 0) 12 else lh % 12
+            h12.toString() + ":" + two(local.get(Calendar.MINUTE)) + ":" + two(local.get(Calendar.SECOND)) +
+                " " + (if (lh < 12) act.tr("SA", "AM") else act.tr("CH", "PM"))
+        } else {
+            two(lh) + ":" + two(local.get(Calendar.MINUTE)) + ":" + two(local.get(Calendar.SECOND))
+        }
         date.text = act.formatDate(local)
         val localTz = TimeZone.getDefault()
         for (r in rows) {
             val tz = TimeZone.getTimeZone(r.zone)
             val cal = Calendar.getInstance(tz)
-            r.time.text = two(cal.get(Calendar.HOUR_OF_DAY)) + ":" + two(cal.get(Calendar.MINUTE))
+            r.time.text = act.hmSpan(cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE))
             val off = (tz.getOffset(now) - localTz.getOffset(now)) / 60_000
             val dayKey = cal.get(Calendar.YEAR) * 1000 + cal.get(Calendar.DAY_OF_YEAR)
             val localKey = local.get(Calendar.YEAR) * 1000 + local.get(Calendar.DAY_OF_YEAR)

@@ -24,6 +24,7 @@ import java.util.Calendar
 class EditAlarmActivity : AppCompatActivity() {
     private lateinit var al: Alarm
     private var isTimer = false
+    private var isDefaults = false
     private var hp: NumberPicker? = null
     private var mp: NumberPicker? = null
     private var name: EditText? = null
@@ -68,10 +69,13 @@ class EditAlarmActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Prefs.apply(this)
         isTimer = intent.getBooleanExtra("timer", false)
+        isDefaults = intent.getBooleanExtra("defaults", false)
         val id = intent.getIntExtra("id", 0)
         al = when {
             isTimer -> Store.timerCfg(this)
+            isDefaults -> Store.defCfg(this)
             id != 0 -> Store.alarm(this, id)?.copy() ?: newAlarm()
             else -> newAlarm()
         }
@@ -84,8 +88,8 @@ class EditAlarmActivity : AppCompatActivity() {
         body.orientation = LinearLayout.VERTICAL
         body.setPadding(dp(14), 0, dp(14), dp(14))
 
-        if (isTimer) {
-            body.addView(tv(tr("Âm thanh đếm giờ", "Timer sound"), 26f).apply {
+        if (isTimer || isDefaults) {
+            body.addView(tv(if (isTimer) tr("Âm thanh đếm giờ", "Timer sound") else tr("Mặc định cho chuông báo mới", "Defaults for new alarms"), 26f).apply {
                 setPadding(dp(10), dp(28), dp(10), dp(20))
             })
         } else {
@@ -200,7 +204,15 @@ class EditAlarmActivity : AppCompatActivity() {
 
     private fun newAlarm(): Alarm {
         val c = Calendar.getInstance()
-        return Alarm(0, c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE))
+        val a = Store.defCfg(this).copy()
+        a.id = 0
+        a.hour = c.get(Calendar.HOUR_OF_DAY)
+        a.minute = c.get(Calendar.MINUTE)
+        a.days = 0
+        a.label = ""
+        a.enabled = true
+        a.skip = 0L
+        return a
     }
 
     private fun row(parent: LinearLayout, title: String, withSwitch: Boolean, onClick: () -> Unit): Pair<TextView, SwitchCompat?> {
@@ -219,7 +231,7 @@ class EditAlarmActivity : AppCompatActivity() {
             val line = View(this)
             line.setBackgroundColor(0xFF3A3A3C.toInt())
             r.addView(line, lp(dp(1), dp(28)).apply { setMargins(dp(10), 0, dp(10), 0) })
-            sw = SwitchCompat(this)
+            sw = makeSwitch()
             r.addView(sw)
         }
         col.setOnClickListener { onClick() }
@@ -393,6 +405,12 @@ class EditAlarmActivity : AppCompatActivity() {
     }
 
     private fun save() {
+        if (isDefaults) {
+            Store.saveDefCfg(this, al)
+            toast(tr("Đã lưu mặc định", "Defaults saved"))
+            finish()
+            return
+        }
         if (isTimer) {
             Store.saveTimerCfg(this, al)
             toast(tr("Đã lưu âm thanh đếm giờ", "Timer sound saved"))

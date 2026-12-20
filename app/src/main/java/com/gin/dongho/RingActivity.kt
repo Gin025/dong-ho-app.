@@ -14,6 +14,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
@@ -41,7 +42,7 @@ class RingActivity : AppCompatActivity() {
     private val tick = object : Runnable {
         override fun run() {
             val c = Calendar.getInstance()
-            clock.text = two(c.get(Calendar.HOUR_OF_DAY)) + ":" + two(c.get(Calendar.MINUTE))
+            clock.text = hmSpan(c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE))
             date.text = formatDate(c)
             val km = getSystemService(KeyguardManager::class.java)
             hint.visibility = if (km.isKeyguardLocked) View.VISIBLE else View.INVISIBLE
@@ -49,9 +50,26 @@ class RingActivity : AppCompatActivity() {
         }
     }
 
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) {
+            when (Prefs.volKey(this)) {
+                "snooze" -> {
+                    if (AlarmService.snoozeAllowed) send(AlarmService.ACTION_SNOOZE)
+                    return true
+                }
+                "stop" -> {
+                    tryStop()
+                    return true
+                }
+            }
+        }
+        return super.onKeyDown(keyCode, event)
+    }
+
     @Suppress("DEPRECATION")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Prefs.apply(this)
         if (Build.VERSION.SDK_INT >= 27) {
             setShowWhenLocked(true)
             setTurnScreenOn(true)

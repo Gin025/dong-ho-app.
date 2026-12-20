@@ -34,7 +34,6 @@ class AlarmService : Service() {
         const val ACTION_SNOOZE = "com.gin.dongho.ACTION_SNOOZE"
         const val ACTION_DONE = "com.gin.dongho.ACTION_DONE"
         const val CHANNEL = "alarm_ring"
-        private const val RING_MS = 5 * 60 * 1000L
 
         @Volatile var ringing = false
         var curId = 0
@@ -64,6 +63,19 @@ class AlarmService : Service() {
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private val handler = Handler(Looper.getMainLooper())
+    private var rampVol = 1f
+    private var rampStep = 0.1f
+    private val rampR = object : Runnable {
+        override fun run() {
+            val p = player ?: return
+            rampVol = (rampVol + rampStep).coerceAtMost(1f)
+            try {
+                p.setVolume(rampVol, rampVol)
+            } catch (e: Exception) {
+            }
+            if (rampVol < 1f) handler.postDelayed(this, 1000)
+        }
+    }
 
     private val alarmAttrs: AudioAttributes = AudioAttributes.Builder()
         .setUsage(AudioAttributes.USAGE_ALARM)
@@ -112,7 +124,7 @@ class AlarmService : Service() {
         snoozeMinutes = cfg.snoozeMin
         bgUri = cfg.bg
         typeToStop = cfg.typeToStop
-        phrase = if (Lang.en(this)) PHRASES_EN.random() else PHRASES.random()
+        phrase = Prefs.customPhrase(this).ifBlank { if (Lang.en(this)) PHRASES_EN.random() else PHRASES.random() }
         ringing = true
 
         val nm = getSystemService(NotificationManager::class.java)
@@ -163,7 +175,7 @@ class AlarmService : Service() {
 
         val pm = getSystemService(PowerManager::class.java)
         wake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "dongho:ring").also {
-            it.acquire(RING_MS + 60_000L)
+            it.acquire(Prefs.ringMin(this) * 60_000L + 60_000L)
         }
 
         if (cfg.vibrate) startVibrate()
@@ -172,7 +184,7 @@ class AlarmService : Service() {
             cfg.soundOn -> playSound()
             !cfg.vibrate -> playSound()
         }
-        handler.postDelayed(timeoutR, RING_MS)
+        handler.postDelayed(timeoutR, Prefs.ringMin(this) * 60_000L)
     }
 
     private fun speechText(): String {
@@ -202,6 +214,7 @@ class AlarmService : Service() {
                         }
                     }
                     t.setAudioAttributes(alarmAttrs)
+                    t.setSpeechRate(Prefs.speakRate(this))
                     t.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                         override fun onStart(utteranceId: String?) {}
                         override fun onDone(utteranceId: String?) {
@@ -242,7 +255,11 @@ class AlarmService : Service() {
             if (player == null && ringtone == null) playSound() else resumeSound()
         }
         handler.removeCallbacks(speakR)
-        if (ttsReady) handler.postDelayed(speakR, if (cfg.soundOn) 45_000L else 12_000L)
+        val every = Prefs.speakEvery(this)
+        if (ttsReady) {
+            if (cfg.soundOn && every > 0) handler.postDelayed(speakR, every * 1000L)
+            else if (!cfg.soundOn) handler.postDelayed(speakR, (if (every in 1..15) every else 15) * 1000L)
+        }
     }
 
     private fun playSound() {
@@ -272,8 +289,17 @@ class AlarmService : Service() {
             mp.setDataSource(this, uri)
             mp.isLooping = true
             mp.prepare()
+            if (Prefs.rampOn(this)) {
+                rampVol = 0.1f
+                rampStep = 0.9f / Prefs.rampSec(this).coerceAtLeast(1)
+                mp.setVolume(rampVol, rampVol)
+            }
             mp.start()
             player = mp
+            if (Prefs.rampOn(this)) {
+                handler.removeCallbacks(rampR)
+                handler.postDelayed(rampR, 1000)
+            }
             true
         } catch (e: Exception) {
             false
@@ -320,6 +346,7 @@ class AlarmService : Service() {
     private fun releaseAll() {
         handler.removeCallbacks(timeoutR)
         handler.removeCallbacks(speakR)
+        handler.removeCallbacks(rampR)
         try {
             player?.stop()
         } catch (e: Exception) {

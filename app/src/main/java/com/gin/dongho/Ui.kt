@@ -1,6 +1,11 @@
 package com.gin.dongho
 
 import android.content.Context
+import android.content.res.ColorStateList
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.RelativeSizeSpan
+import androidx.appcompat.widget.SwitchCompat
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
@@ -23,7 +28,7 @@ object Col {
     const val TEXT = 0xFFFFFFFF.toInt()
     const val SUB = 0xFF9A9AA0.toInt()
     const val DIM = 0xFF5A5A5E.toInt()
-    const val ACCENT = 0xFF8C7DF2.toInt()
+    var ACCENT = 0xFF8C7DF2.toInt()
     const val RED = 0xFFF0524A.toInt()
     const val BTN = 0xFF2C2C2E.toInt()
 }
@@ -51,6 +56,57 @@ fun Context.dayShort(i: Int): String = if (Lang.en(this)) DAY_EN[i] else DAY_VI[
 fun Context.dayOfWeek(c: Calendar): String = dayShort((c.get(Calendar.DAY_OF_WEEK) + 5) % 7)
 
 class Action(val label: String, val fn: (View) -> Unit)
+
+val ACCENTS = intArrayOf(
+    0xFF8C7DF2.toInt(), 0xFF3E91FF.toInt(), 0xFF34C759.toInt(),
+    0xFFFF9F0A.toInt(), 0xFFFF6B9A.toInt(), 0xFF32C5D2.toInt()
+)
+
+object Prefs {
+    fun apply(c: Context) {
+        Col.ACCENT = ACCENTS[accent(c)]
+    }
+
+    fun accent(c: Context) = Store.getL(c, "accent").toInt().coerceIn(0, ACCENTS.size - 1)
+    fun fmt12(c: Context) = Store.flag(c, "fmt12")
+    fun rampOn(c: Context) = Store.flag(c, "rampOn", true)
+    fun rampSec(c: Context) = Store.getL(c, "rampSec").toInt().let { if (it <= 0) 30 else it }
+    fun ringMin(c: Context) = Store.getL(c, "ringMin").toInt().let { if (it <= 0) 5 else it }
+    fun volKey(c: Context) = Store.getS(c, "volKey").ifBlank { "none" }
+    fun speakEvery(c: Context) = Store.getL(c, "speakEvery").toInt().let { if (it == 0) 45 else if (it < 0) 0 else it }
+    fun speakRate(c: Context) = when (Store.getS(c, "speakRate")) {
+        "slow" -> 0.75f
+        "fast" -> 1.3f
+        else -> 1.0f
+    }
+    fun customPhrase(c: Context): String =
+        if (Store.getS(c, "phraseMode") == "custom") Store.getS(c, "phraseCustom").trim() else ""
+
+    fun bumpUi(c: Context) = Store.putL(c, "uiVer", Store.getL(c, "uiVer") + 1)
+}
+
+fun Context.makeSwitch(): SwitchCompat {
+    val s = SwitchCompat(this)
+    val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
+    s.thumbTintList = ColorStateList(states, intArrayOf(Col.TEXT, 0xFFBDBDBD.toInt()))
+    s.trackTintList = ColorStateList(states, intArrayOf(Col.ACCENT, 0xFF48484A.toInt()))
+    return s
+}
+
+fun Context.hm(h: Int, m: Int): String {
+    if (!Prefs.fmt12(this)) return two(h) + ":" + two(m)
+    val h12 = if (h % 12 == 0) 12 else h % 12
+    return h12.toString() + ":" + two(m) + " " + (if (h < 12) tr("SA", "AM") else tr("CH", "PM"))
+}
+
+fun Context.hmSpan(h: Int, m: Int): CharSequence {
+    val s = hm(h, m)
+    if (!Prefs.fmt12(this)) return s
+    val sp = SpannableString(s)
+    val i = s.indexOf(' ')
+    if (i > 0) sp.setSpan(RelativeSizeSpan(0.45f), i, s.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+    return sp
+}
 
 fun Context.dp(v: Int): Int = (v * resources.displayMetrics.density + 0.5f).toInt()
 
@@ -116,7 +172,7 @@ fun Context.formatDate(c: Calendar): String =
 fun Context.formatWhen(ms: Long): String {
     val c = Calendar.getInstance()
     c.timeInMillis = ms
-    return formatDate(c) + ", " + two(c.get(Calendar.HOUR_OF_DAY)) + ":" + two(c.get(Calendar.MINUTE))
+    return formatDate(c) + ", " + hm(c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE))
 }
 
 fun Context.untilText(at: Long, newline: Boolean = false): String {

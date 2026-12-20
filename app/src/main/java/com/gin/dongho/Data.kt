@@ -148,6 +148,19 @@ object Store {
         p(c).edit().putString("timerCfg", a.toJson().toString()).commit()
     }
 
+    fun defCfg(c: Context): Alarm {
+        val s = p(c).getString("defCfg", null) ?: return Alarm(0, 6, 0)
+        return try {
+            Alarm.fromJson(JSONObject(s))
+        } catch (e: Exception) {
+            Alarm(0, 6, 0)
+        }
+    }
+
+    fun saveDefCfg(c: Context, a: Alarm) {
+        p(c).edit().putString("defCfg", a.toJson().toString()).commit()
+    }
+
     fun config(c: Context, id: Int): Alarm? = if (id == Scheduler.TIMER_ID) timerCfg(c) else alarm(c, id)
 
     fun cities(c: Context): MutableList<String> =

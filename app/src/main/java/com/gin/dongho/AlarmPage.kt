@@ -102,10 +102,10 @@ class AlarmPage(a: MainActivity) : Page(a) {
         val left = LinearLayout(act)
         left.orientation = LinearLayout.VERTICAL
         if (al.label.isNotBlank()) left.addView(act.tv(al.label, 14f, Col.SUB))
-        left.addView(act.tv(two(al.hour) + ":" + two(al.minute), 42f, if (al.enabled) Col.TEXT else Col.DIM))
+        left.addView(act.tv(act.hmSpan(al.hour, al.minute), 42f, if (al.enabled) Col.TEXT else Col.DIM))
         left.addView(act.tv(daysText(al), 14f, Col.SUB))
         c.addView(left, lp(0, WRAP, 1f))
-        val sw = SwitchCompat(act)
+        val sw = act.makeSwitch()
         sw.isChecked = al.enabled
         sw.setOnCheckedChangeListener { _, on ->
             al.enabled = on

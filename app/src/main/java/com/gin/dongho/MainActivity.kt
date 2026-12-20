@@ -44,8 +44,12 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private var uiVer = 0L
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Prefs.apply(this)
+        uiVer = Store.getL(this, "uiVer")
         val root = LinearLayout(this)
         root.orientation = LinearLayout.VERTICAL
         root.setBackgroundColor(Col.BG)
@@ -114,6 +118,10 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (Store.getL(this, "uiVer") != uiVer) {
+            recreate()
+            return
+        }
         ContextCompat.registerReceiver(
             this, refresher, IntentFilter(ACTION_REFRESH), ContextCompat.RECEIVER_NOT_EXPORTED
         )
@@ -157,28 +165,10 @@ class MainActivity : AppCompatActivity() {
 
     fun showMenu(anchor: View) {
         val items = mutableListOf<Action>()
-        val on = NextNotif.enabled(this)
+        items.add(Action(tr("Cài đặt", "Settings")) { startActivity(Intent(this, SettingsActivity::class.java)) })
+        items.add(Action(tr("Cài đặt", "Settings")) { startActivity(Intent(this, SettingsActivity::class.java)) })
         items.add(Action(tr("Ngôn ngữ / Language", "Language / Ngôn ngữ")) { languageDialog() })
-        items.add(Action(if (on) tr("Tắt thanh thông báo cố định", "Hide next-alarm notification") else tr("Bật thanh thông báo cố định", "Show next-alarm notification")) {
-            Store.setBool(this, "nextNotif", !on)
-            NextNotif.update(this)
-            toast(if (on) tr("Đã tắt thanh thông báo cố định", "Notification hidden") else tr("Đã bật thanh thông báo cố định", "Notification shown"))
-        })
         items.add(Action(tr("Hướng dẫn thiết lập", "Setup guide")) { setupGuide() })
-        items.add(Action(tr("Tự khởi động", "Autostart")) { openAutostart() })
-        items.add(Action(tr("Pin: Không hạn chế", "Battery: No restrictions")) { openBattery() })
-        items.add(Action(tr("Quyền khác (màn hình khóa, cửa sổ bật lên)", "Other permissions (lock screen, pop-ups)")) { openMiuiPerms() })
-        if (Build.VERSION.SDK_INT >= 31) {
-            items.add(Action(tr("Quyền báo thức chính xác", "Exact alarm permission")) {
-                open(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, pkgUri()), details())
-            })
-        }
-        if (Build.VERSION.SDK_INT >= 34) {
-            items.add(Action(tr("Quyền báo thức toàn màn hình", "Full-screen alarm permission")) {
-                open(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, pkgUri()), details())
-            })
-        }
-        items.add(Action(tr("Thông tin ứng dụng", "App info")) { open(details()) })
         val pm = PopupMenu(this, anchor)
         items.forEachIndexed { i, a -> pm.menu.add(0, i, i, a.label) }
         pm.setOnMenuItemClickListener {
@@ -186,58 +176,6 @@ class MainActivity : AppCompatActivity() {
             true
         }
         pm.show()
-    }
-
-    private fun pkgUri(): Uri = Uri.parse("package:$packageName")
-
-    private fun details() = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkgUri())
-
-    private fun open(vararg intents: Intent) {
-        for (i in intents) {
-            try {
-                startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                return
-            } catch (e: Exception) {
-            }
-        }
-        toast(tr("Không mở được. Vào Cài đặt > Ứng dụng > Đồng hồ để chỉnh.", "Could not open. Go to Settings > Apps > Clock."))
-    }
-
-    private fun openAutostart() {
-        open(
-            Intent().setComponent(
-                ComponentName(
-                    "com.miui.securitycenter",
-                    "com.miui.permcenter.autostart.AutoStartManagementActivity"
-                )
-            ),
-            details()
-        )
-    }
-
-    private fun openBattery() {
-        open(
-            Intent().setComponent(
-                ComponentName(
-                    "com.miui.powerkeeper",
-                    "com.miui.powerkeeper.ui.HiddenAppsConfigActivity"
-                )
-            ).putExtra("package_name", packageName).putExtra("package_label", tr("Đồng hồ", "Clock")),
-            Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkgUri()),
-            details()
-        )
-    }
-
-    private fun openMiuiPerms() {
-        open(
-            Intent("miui.intent.action.APP_PERM_EDITOR")
-                .setClassName(
-                    "com.miui.securitycenter",
-                    "com.miui.permcenter.permissions.PermissionsEditorActivity"
-                )
-                .putExtra("extra_pkgname", packageName),
-            details()
-        )
     }
 
     private fun setupGuide() {
@@ -265,7 +203,7 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
-    private fun languageDialog() {
+    fun languageDialog() {
         val modes = arrayOf("auto", "vi", "en")
         val names = arrayOf(tr("Tự động (theo máy)", "Automatic (phone language)"), "Tiếng Việt", "English")
         val cur = modes.indexOf(Lang.mode(this)).coerceAtLeast(0)
@@ -275,6 +213,7 @@ class MainActivity : AppCompatActivity() {
                 d.dismiss()
                 if (modes[w] != Lang.mode(this)) {
                     Store.putS(this, "lang", modes[w])
+                    Prefs.bumpUi(this)
                     NextNotif.update(this)
                     recreate()
                 }
