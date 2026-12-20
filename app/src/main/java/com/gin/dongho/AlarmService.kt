@@ -42,6 +42,13 @@ class AlarmService : Service() {
         var snoozeAllowed = false
         var snoozeMinutes = 5
         var bgUri = ""
+        var typeToStop = false
+        var phrase = ""
+        private val PHRASES = listOf(
+            "Chào buổi sáng", "Dậy đi thôi", "Tôi đã thức dậy", "Không ngủ nướng nữa",
+            "Hôm nay thật tuyệt", "Đi học đúng giờ", "Uống một cốc nước", "Bắt đầu ngày mới",
+            "Mở mắt ra nào", "Đứng dậy ngay"
+        )
     }
 
     private var cfg = Alarm(0, 0, 0)
@@ -99,6 +106,8 @@ class AlarmService : Service() {
         snoozeAllowed = canSnooze()
         snoozeMinutes = cfg.snoozeMin
         bgUri = cfg.bg
+        typeToStop = cfg.typeToStop
+        phrase = PHRASES.random()
         ringing = true
 
         val nm = getSystemService(NotificationManager::class.java)
@@ -333,6 +342,7 @@ class AlarmService : Service() {
         releaseAll()
         sendBroadcast(Intent(ACTION_DONE).setPackage(packageName))
         sendBroadcast(Intent(MainActivity.ACTION_REFRESH).setPackage(packageName))
+        NextNotif.update(this)
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
     }

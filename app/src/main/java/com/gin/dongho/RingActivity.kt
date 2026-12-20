@@ -17,12 +17,14 @@ import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
+import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import java.text.Normalizer
 import java.util.Calendar
 
 class RingActivity : AppCompatActivity() {
@@ -35,6 +37,7 @@ class RingActivity : AppCompatActivity() {
     private lateinit var clock: TextView
     private lateinit var date: TextView
     private lateinit var hint: TextView
+    private var input: EditText? = null
     private val tick = object : Runnable {
         override fun run() {
             val c = Calendar.getInstance()
@@ -95,7 +98,23 @@ class RingActivity : AppCompatActivity() {
                 lp(MATCH, WRAP).apply { bottomMargin = dp(16) }
             )
         }
-        val stop = pill("Tắt", Col.RED) { dismiss() }
+        if (AlarmService.typeToStop) {
+            root.addView(tv("Gõ câu sau để tắt chuông:", 15f).apply { gravity = Gravity.CENTER })
+            root.addView(tv(AlarmService.phrase, 24f, Col.TEXT, true).apply {
+                gravity = Gravity.CENTER
+                setPadding(0, dp(6), 0, dp(10))
+            })
+            val e = EditText(this)
+            e.setSingleLine()
+            e.hint = "Gõ vào đây (có dấu hoặc không dấu đều được)"
+            e.setTextColor(Col.TEXT)
+            e.setHintTextColor(Col.SUB)
+            e.background = roundBg(0xCC2C2C2E.toInt(), dp(16).toFloat())
+            e.setPadding(dp(16), dp(14), dp(16), dp(14))
+            input = e
+            root.addView(e, lp(MATCH, WRAP).apply { bottomMargin = dp(16) })
+        }
+        val stop = pill("Tắt", Col.RED) { tryStop() }
         stop.textSize = 22f
         stop.setPadding(dp(24), dp(22), dp(24), dp(22))
         root.addView(stop, lp(MATCH, WRAP))
@@ -113,12 +132,35 @@ class RingActivity : AppCompatActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {}
         })
-        if (intent.getBooleanExtra("dismiss", false)) handler.postDelayed({ dismiss() }, 400)
+        if (intent.getBooleanExtra("dismiss", false)) handler.postDelayed({ tryStop() }, 400)
+    }
+
+    private fun norm(s: String): String =
+        Normalizer.normalize(s, Normalizer.Form.NFD)
+            .replace(Regex("\\p{Mn}+"), "")
+            .replace('đ', 'd').replace('Đ', 'D')
+            .lowercase()
+            .replace(Regex("[^a-z0-9 ]"), " ")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+
+    private fun tryStop() {
+        val e = input
+        if (AlarmService.typeToStop && e != null) {
+            if (norm(e.text.toString()) != norm(AlarmService.phrase)) {
+                if (e.text.isNotEmpty()) toast("Gõ chưa đúng, thử lại nhé")
+                e.requestFocus()
+                val imm = getSystemService(android.view.inputmethod.InputMethodManager::class.java)
+                imm?.showSoftInput(e, 0)
+                return
+            }
+        }
+        dismiss()
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (intent.getBooleanExtra("dismiss", false)) handler.postDelayed({ dismiss() }, 400)
+        if (intent.getBooleanExtra("dismiss", false)) handler.postDelayed({ tryStop() }, 400)
     }
 
     private fun loadBg(s: String): Bitmap? {

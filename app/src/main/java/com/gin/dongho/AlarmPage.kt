@@ -132,6 +132,7 @@ class AlarmPage(a: MainActivity) : Page(a) {
     private fun remove(al: Alarm) {
         Scheduler.cancel(act, al.id)
         Store.delete(act, al.id)
+        NextNotif.update(act)
         refresh()
     }
 }

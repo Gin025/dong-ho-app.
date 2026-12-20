@@ -34,6 +34,7 @@ class EditAlarmActivity : AppCompatActivity() {
     private lateinit var soundSw: SwitchCompat
     private lateinit var speakSw: SwitchCompat
     private lateinit var vibSw: SwitchCompat
+    private lateinit var typeSw: SwitchCompat
     private var snzSub: TextView? = null
     private var snzSw: SwitchCompat? = null
     private lateinit var bgSub: TextView
@@ -159,6 +160,10 @@ class EditAlarmActivity : AppCompatActivity() {
                 refreshRows()
             }
         }
+        val typ = row(c2, "Gõ chữ để tắt", true) { typeSw.toggle() }
+        typ.first.text = "Phải gõ đúng câu hiện trên màn hình mới tắt được chuông"
+        typeSw = typ.second!!
+        typeSw.setOnCheckedChangeListener { _, on -> al.typeToStop = on }
         val bg = row(c2, "Nền chuông báo", false) { bgDialog() }
         bgSub = bg.first
         body.addView(c2, lp(MATCH, WRAP))
@@ -260,6 +265,7 @@ class EditAlarmActivity : AppCompatActivity() {
         soundSw.isChecked = al.soundOn
         speakSw.isChecked = al.speak
         vibSw.isChecked = al.vibrate
+        typeSw.isChecked = al.typeToStop
         snzSw?.isChecked = al.snoozeOn
         snzSub?.text = if (al.snoozeOn) {
             al.snoozeMin.toString() + " phút, " + (if (al.snoozeTimes <= 0) "Mãi mãi" else al.snoozeTimes.toString() + " lần")

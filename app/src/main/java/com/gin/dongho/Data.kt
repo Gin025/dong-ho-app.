@@ -23,7 +23,8 @@ data class Alarm(
     var snoozeOn: Boolean = true,
     var snoozeMin: Int = 5,
     var snoozeTimes: Int = 3,
-    var bg: String = ""
+    var bg: String = "",
+    var typeToStop: Boolean = false
 ) {
     fun repeats() = days != 0
 
@@ -32,7 +33,7 @@ data class Alarm(
         .put("label", label).put("enabled", enabled).put("vibrate", vibrate)
         .put("soundOn", soundOn).put("sound", sound).put("speak", speak)
         .put("snoozeOn", snoozeOn).put("snoozeMin", snoozeMin).put("snoozeTimes", snoozeTimes)
-        .put("bg", bg)
+        .put("bg", bg).put("typeToStop", typeToStop)
 
     companion object {
         fun fromJson(o: JSONObject) = Alarm(
@@ -40,7 +41,7 @@ data class Alarm(
             o.optString("label", ""), o.optBoolean("enabled", true), o.optBoolean("vibrate", true),
             o.optBoolean("soundOn", true), o.optString("sound", ""), o.optBoolean("speak", false),
             o.optBoolean("snoozeOn", true), o.optInt("snoozeMin", 5), o.optInt("snoozeTimes", 3),
-            o.optString("bg", "")
+            o.optString("bg", ""), o.optBoolean("typeToStop", false)
         )
     }
 }
@@ -151,7 +152,10 @@ object Store {
         p(c).edit().putString(k, v).commit()
     }
 
-    fun flag(c: Context, k: String) = p(c).getBoolean(k, false)
+    fun flag(c: Context, k: String, def: Boolean = false) = p(c).getBoolean(k, def)
+    fun setBool(c: Context, k: String, v: Boolean) {
+        p(c).edit().putBoolean(k, v).commit()
+    }
     fun setFlag(c: Context, k: String) {
         p(c).edit().putBoolean(k, true).commit()
     }
@@ -212,12 +216,14 @@ object Scheduler {
     fun schedule(c: Context, a: Alarm, from: Long = System.currentTimeMillis()) {
         cancel(c, a.id)
         if (a.enabled) set(c, next(a, from), pi(c, a.id, a.id, false))
+        NextNotif.update(c)
     }
 
     fun cancel(c: Context, id: Int) {
         val am = c.getSystemService(AlarmManager::class.java)
         am.cancel(pi(c, id, id, false))
         am.cancel(pi(c, SNOOZE_OFFSET + id, id, true))
+        NextNotif.update(c)
     }
 
     fun snooze(c: Context, id: Int, minutes: Int = 5) {
@@ -234,5 +240,6 @@ object Scheduler {
         Store.alarms(c).forEach { schedule(c, it) }
         val e = Store.timerEnd(c)
         if (e > System.currentTimeMillis()) timer(c, e) else if (e > 0) Store.clearTimer(c)
+        NextNotif.update(c)
     }
 }

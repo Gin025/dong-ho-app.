@@ -104,6 +104,7 @@ class MainActivity : AppCompatActivity() {
         )
         pages.forEach { it.resume() }
         handler.post(ticker)
+        NextNotif.update(this)
     }
 
     override fun onPause() {
@@ -141,8 +142,14 @@ class MainActivity : AppCompatActivity() {
 
     fun showMenu(anchor: View) {
         val items = mutableListOf<Action>()
-        items.add(Action("Hướng dẫn thiết lập Xiaomi") { setupGuide() })
-        items.add(Action("Tự khởi động (Xiaomi)") { openAutostart() })
+        val on = NextNotif.enabled(this)
+        items.add(Action(if (on) "Tắt thanh thông báo cố định" else "Bật thanh thông báo cố định") {
+            Store.setBool(this, "nextNotif", !on)
+            NextNotif.update(this)
+            toast(if (on) "Đã tắt thanh thông báo cố định" else "Đã bật thanh thông báo cố định")
+        })
+        items.add(Action("Hướng dẫn thiết lập") { setupGuide() })
+        items.add(Action("Tự khởi động") { openAutostart() })
         items.add(Action("Pin: Không hạn chế") { openBattery() })
         items.add(Action("Quyền khác (màn hình khóa, cửa sổ bật lên)") { openMiuiPerms() })
         if (Build.VERSION.SDK_INT >= 31) {
@@ -221,7 +228,7 @@ class MainActivity : AppCompatActivity() {
         AlertDialog.Builder(this)
             .setTitle("Thiết lập để báo thức kêu đúng giờ")
             .setMessage(
-                "Máy Xiaomi hay tự tắt app chạy ngầm, nên bạn cần:\n\n" +
+                "Nhiều máy Android hay tự tắt app chạy ngầm, nên bạn cần:\n\n" +
                     "1. Bật Tự khởi động cho app Đồng hồ.\n" +
                     "2. Đặt Pin thành Không hạn chế.\n" +
                     "3. Trong Quyền khác: cho phép Hiện trên màn hình khóa và Hiện cửa sổ bật lên khi chạy nền.\n" +

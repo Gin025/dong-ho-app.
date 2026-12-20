@@ -20,6 +20,7 @@ class AlarmReceiver : BroadcastReceiver() {
                 } else {
                     a.enabled = false
                     Store.upsert(c, a)
+                    NextNotif.update(c)
                 }
             }
         }
