@@ -69,6 +69,7 @@ class MainActivity : AppCompatActivity() {
         setContentView(root)
 
         select(savedInstanceState?.getInt("tab") ?: 0)
+        handleFocus(intent)
 
         if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -79,6 +80,20 @@ class MainActivity : AppCompatActivity() {
             Store.setFlag(this, "guide")
             setupGuide()
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleFocus(intent)
+    }
+
+    private fun handleFocus(i: Intent?) {
+        val id = i?.getIntExtra("focusId", 0) ?: 0
+        if (id == 0) return
+        i?.removeExtra("focusId")
+        select(0)
+        (pages[0] as? AlarmPage)?.focus(id)
     }
 
     fun select(i: Int) {

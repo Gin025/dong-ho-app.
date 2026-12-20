@@ -22,6 +22,9 @@ class AlarmPage(a: MainActivity) : Page(a) {
         setPadding(a.dp(14), 0, a.dp(14), a.dp(14))
     }
     private var lastSlot = -1L
+    private val scroll = ScrollView(a)
+    private val cards = mutableMapOf<Int, View>()
+    private var pendingFocus = 0
     override val view: View
 
     init {
@@ -31,7 +34,6 @@ class AlarmPage(a: MainActivity) : Page(a) {
         head.setPadding(a.dp(20), 0, a.dp(20), 0)
         head.addView(title, lp(MATCH, WRAP))
         head.addView(subtitle, lp(MATCH, WRAP).apply { topMargin = a.dp(8) })
-        val scroll = ScrollView(a)
         scroll.addView(list)
         view = a.scaffold(head, scroll, listOf(Action("+") { edit(null) }, Action("⋮") { act.showMenu(it) }))
     }
@@ -55,8 +57,31 @@ class AlarmPage(a: MainActivity) : Page(a) {
             t.setPadding(0, act.dp(40), 0, 0)
             list.addView(t, lp(MATCH, WRAP))
         }
-        for (al in alarms) list.addView(card(al), lp(MATCH, WRAP).apply { bottomMargin = act.dp(10) })
+        cards.clear()
+        for (al in alarms) {
+            val v = card(al)
+            cards[al.id] = v
+            list.addView(v, lp(MATCH, WRAP).apply { bottomMargin = act.dp(10) })
+        }
         updateHeader()
+        if (pendingFocus != 0) {
+            val id = pendingFocus
+            list.post { doFocus(id) }
+        }
+    }
+
+    fun focus(id: Int) {
+        pendingFocus = id
+        list.post { doFocus(id) }
+    }
+
+    private fun doFocus(id: Int) {
+        val v = cards[id] ?: return
+        pendingFocus = 0
+        scroll.smoothScrollTo(0, (v.top - act.dp(8)).coerceAtLeast(0))
+        val old = v.background
+        v.background = roundBg(0xFF3A3358.toInt(), act.dp(26).toFloat())
+        v.postDelayed({ v.background = old }, 1500)
     }
 
     private fun updateHeader() {
