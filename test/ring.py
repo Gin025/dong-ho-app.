@@ -15,6 +15,10 @@ def ck(name, ok):
     if not ok: bad += 1
 def shot(n):
     with open(f'{OUT}/{n}.png', 'wb') as f: f.write(subprocess.run(['adb', 'exec-out', 'screencap', '-p'], capture_output=True).stdout)
+    if n.startswith(('shade', 'after')):
+        from PIL import Image; import io, base64
+        m = Image.open(f'{OUT}/{n}.png').convert('RGB'); m.thumbnail((300, 640)); f = io.BytesIO(); m.save(f, 'JPEG', quality=45)
+        print('IMG', OUT[4:] + '-' + n, base64.b64encode(f.getvalue()).decode(), flush=True)
 def nodes():
     for _ in range(6):
         x = subprocess.run(['adb', 'exec-out', 'uiautomator dump /dev/tty'], capture_output=True).stdout.decode('utf8', 'replace')
@@ -39,8 +43,12 @@ def swipe(t):
     b = find(t); shot('shade-' + t)
     if not b: ck('notification ' + t, False); return
     y = (b[1] + b[3]) // 2
-    sh(f'input swipe 200 {y} 1060 {y} 180'); time.sleep(3)
-    shot('after-' + t)
+    print('box', t, b, [l.strip()[:150] for l in sh('dumpsys notification --noredact').splitlines() if 'NotificationRecord' in l and PK in l][:3])
+    for x0, x1, ms in ((300, 1070, 300), (150, 1070, 700), (900, 10, 300)):
+        sh(f'input swipe {x0} {y} {x1} {y} {ms}'); time.sleep(2)
+        if not find(t): print('swiped away', x0, x1, ms); break
+    else: print('NOT swiped away')
+    time.sleep(1); shot('after-' + t)
 def stop(): sh(f'am startservice -n {PK}/.AlarmService -a {PK}.ACTION_STOP'); time.sleep(2)
 adb('root'); time.sleep(4); adb('wait-for-device')
 sh(f'pm grant {PK} android.permission.POST_NOTIFICATIONS'); sh(f'am force-stop {PK}')
