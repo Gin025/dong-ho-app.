@@ -1,5 +1,7 @@
 package com.gin.dongho
 
+import android.app.KeyguardManager
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -32,6 +34,7 @@ class AlarmService : Service() {
         const val ACTION_RING = "com.gin.dongho.ACTION_RING"
         const val ACTION_STOP = "com.gin.dongho.ACTION_STOP"
         const val ACTION_SNOOZE = "com.gin.dongho.ACTION_SNOOZE"
+        const val ACTION_SWIPED = "com.gin.dongho.ACTION_SWIPED"
         const val ACTION_DONE = "com.gin.dongho.ACTION_DONE"
         const val CHANNEL = "alarm_ring"
 
@@ -56,6 +59,7 @@ class AlarmService : Service() {
     }
 
     private var cfg = Alarm(0, 0, 0)
+    private var notif: Notification? = null
     private var player: MediaPlayer? = null
     private var ringtone: Ringtone? = null
     private var vibrator: Vibrator? = null
@@ -97,6 +101,7 @@ class AlarmService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_RING -> ring(intent)
+            ACTION_SWIPED -> swiped()
             ACTION_SNOOZE -> if (canSnooze()) doSnooze() else stopAll()
             else -> stopAll()
         }
@@ -113,6 +118,35 @@ class AlarmService : Service() {
         Store.putL(this, "snz_$curId", Store.getL(this, "snz_$curId") + 1)
         Scheduler.snooze(this, curId, cfg.snoozeMin)
         stopAll()
+    }
+
+    private fun swiped() {
+        val n = notif
+        val locked = getSystemService(KeyguardManager::class.java).isKeyguardLocked
+        if (!ringing || n == null || (!locked && !cfg.typeToStop)) {
+            stopAll()
+            return
+        }
+        show(n)
+        openRing()
+    }
+
+    private fun show(n: Notification) {
+        if (Build.VERSION.SDK_INT >= 29) {
+            startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+        } else {
+            startForeground(1, n)
+        }
+    }
+
+    private fun ringIntent(): Intent = Intent(this, RingActivity::class.java)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION)
+
+    private fun openRing() {
+        try {
+            startActivity(ringIntent())
+        } catch (e: Exception) {
+        }
     }
 
     private fun ring(i: Intent) {
@@ -136,15 +170,16 @@ class AlarmService : Service() {
         nm.createNotificationChannel(ch)
 
         val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        val full = Intent(this, RingActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION)
-        val fullPi = PendingIntent.getActivity(this, 1, full, flags)
+        val fullPi = PendingIntent.getActivity(this, 1, ringIntent(), flags)
         val dismiss = Intent(this, RingActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             .putExtra("dismiss", true)
         val dismissPi = PendingIntent.getActivity(this, 4, dismiss, flags)
         val snoozePi = PendingIntent.getService(
             this, 3, Intent(this, AlarmService::class.java).setAction(ACTION_SNOOZE), flags
+        )
+        val swipedPi = PendingIntent.getService(
+            this, 5, Intent(this, AlarmService::class.java).setAction(ACTION_SWIPED), flags
         )
         val now = Calendar.getInstance()
         val b = NotificationCompat.Builder(this, CHANNEL)
@@ -156,22 +191,15 @@ class AlarmService : Service() {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setFullScreenIntent(fullPi, true)
             .setContentIntent(fullPi)
+            .setDeleteIntent(swipedPi)
             .setOngoing(true)
             .setAutoCancel(false)
         if (snoozeAllowed) b.addAction(0, tr("Tạm dừng " + cfg.snoozeMin + " phút", "Snooze " + cfg.snoozeMin + " min"), snoozePi)
         b.addAction(0, tr("Tắt", "Dismiss"), dismissPi)
         val n = b.build()
-
-        if (Build.VERSION.SDK_INT >= 29) {
-            startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
-        } else {
-            startForeground(1, n)
-        }
-
-        try {
-            startActivity(full)
-        } catch (e: Exception) {
-        }
+        notif = n
+        show(n)
+        openRing()
 
         val pm = getSystemService(PowerManager::class.java)
         wake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "dongho:ring").also {

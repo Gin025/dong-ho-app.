@@ -213,6 +213,7 @@ class RingActivity : AppCompatActivity() {
     }
 
     private fun send(action: String) {
+        AlarmService.ringing = false
         startService(Intent(this, AlarmService::class.java).setAction(action))
         finish()
     }

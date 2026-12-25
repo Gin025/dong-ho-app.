@@ -122,6 +122,7 @@ class MainActivity : AppCompatActivity() {
             recreate()
             return
         }
+        if (AlarmService.ringing) startActivity(Intent(this, RingActivity::class.java))
         ContextCompat.registerReceiver(
             this, refresher, IntentFilter(ACTION_REFRESH), ContextCompat.RECEIVER_NOT_EXPORTED
         )
